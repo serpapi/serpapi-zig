@@ -7,6 +7,7 @@
 //!  * search archive API
 //!  * image API (upload, then a Google Lens search on the uploaded image)
 //!  * error reporting on invalid input (message, HTTP status, key-free URL)
+//!  * usage reporting (User-Agent header, caller-provided `source`)
 //!
 //! Tests that need an API key read the SERPAPI_KEY environment variable
 //! and are skipped otherwise (e.g. `SERPAPI_KEY=secret zig build itest`).
@@ -285,6 +286,24 @@ test "persistent connection performs multiple searches" {
         defer result.deinit();
         try testing.expect(result.value.object.get("organic_results") != null);
     }
+}
+
+test "searches identify the library in the User-Agent, and a caller's source goes through" {
+    const key = apiKey(testing.allocator) orelse return error.SkipZigTest;
+    defer testing.allocator.free(key);
+
+    // The header itself is checked offline: serpapi.com echoes neither it
+    // nor `source` back. This shows the backend accepts both.
+    try testing.expect(std.mem.startsWith(u8, serpapi.user_agent, "serpapi-zig/" ++ serpapi.version ++ " zig/"));
+
+    var client = try serpapi.Client.init(testing.allocator, .{ .api_key = key, .engine = "google", .source = "serpapi-zig-itest" });
+    defer client.deinit();
+
+    var result = try client.search(.{ .q = "coffee" });
+    defer result.deinit();
+    const metadata = result.value.object.get("search_metadata").?.object;
+    try testing.expectEqualStrings("Success", metadata.get("status").?.string);
+    try testing.expect(result.value.object.get("search_parameters").?.object.get("source") == null);
 }
 
 /// Smallest valid PNG: a 1x1 transparent pixel.

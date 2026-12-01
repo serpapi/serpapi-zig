@@ -13,7 +13,7 @@ pub fn build(b: *std.Build) void {
     });
 
     // The library version reported to serpapi.com comes straight from the
-    // package manifest, so `rake release` and the `source` parameter agree.
+    // package manifest, so `rake release` and the User-Agent agree.
     const build_options = b.addOptions();
     build_options.addOption([]const u8, "version", manifest.version);
     mod.addOptions("build_options", build_options);
