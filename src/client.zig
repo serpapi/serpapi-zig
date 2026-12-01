@@ -734,11 +734,11 @@ pub const Client = struct {
     }
 
     /// Write the Image API multipart/form-data body: the call `params`,
-    /// then the constructor `api_key` unless they override it, then the
-    /// image itself in the `image` field. Search defaults such as `engine`
-    /// or `output` are meaningless there and are not sent. A call parameter
-    /// named `image` would send a second `image` part, so it is a compile
-    /// error.
+    /// then the constructor `api_key` and `source` unless they override
+    /// them, then the image itself in the `image` field. Search defaults
+    /// such as `engine` or `output` are meaningless there and are not sent.
+    /// A call parameter named `image` would send a second `image` part, so
+    /// it is a compile error.
     fn writeImageForm(
         self: *const Client,
         w: *std.Io.Writer,
@@ -755,11 +755,13 @@ pub const Client = struct {
             try writeFormValue(w, @field(params, field.name));
             try w.writeAll("\r\n");
         }
-        if (!hasParam(params, "api_key")) if (self.apiKey()) |key| {
-            try writeFormFieldHead(w, boundary, "api_key");
-            try w.writeAll(key);
-            try w.writeAll("\r\n");
-        };
+        inline for (.{ "api_key", "source" }) |key| {
+            if (!hasParam(params, key)) if (self.param(key)) |value| {
+                try writeFormFieldHead(w, boundary, key);
+                try w.writeAll(value);
+                try w.writeAll("\r\n");
+            };
+        }
 
         try w.print("--{s}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"", .{boundary});
         try writeQuoted(w, file_name);
@@ -1764,6 +1766,32 @@ test "writeImageForm call parameters override the constructor key" {
     try testing.expect(std.mem.indexOf(u8, body.written(), "default") == null);
 }
 
+test "writeImageForm sends a constructor source once, and a call source overrides it" {
+    var client = try Client.init(testing.allocator, .{ .api_key = "secret", .engine = "google_lens", .source = "my-app" });
+    defer client.deinit();
+
+    var body: std.Io.Writer.Allocating = .init(testing.allocator);
+    defer body.deinit();
+    try client.writeImageForm(&body.writer, "B", "data", "image.jpg", .{});
+    try testing.expectEqualStrings(
+        "--B\r\nContent-Disposition: form-data; name=\"api_key\"\r\n\r\nsecret\r\n" ++
+            "--B\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\nmy-app\r\n" ++
+            "--B\r\nContent-Disposition: form-data; name=\"image\"; filename=\"image.jpg\"\r\n" ++
+            "Content-Type: image/jpeg\r\n\r\ndata\r\n--B--\r\n",
+        body.written(),
+    );
+
+    body.clearRetainingCapacity();
+    try client.writeImageForm(&body.writer, "B", "data", "image.jpg", .{ .source = "my-call" });
+    try testing.expectEqualStrings(
+        "--B\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\nmy-call\r\n" ++
+            "--B\r\nContent-Disposition: form-data; name=\"api_key\"\r\n\r\nsecret\r\n" ++
+            "--B\r\nContent-Disposition: form-data; name=\"image\"; filename=\"image.jpg\"\r\n" ++
+            "Content-Type: image/jpeg\r\n\r\ndata\r\n--B--\r\n",
+        body.written(),
+    );
+}
+
 test "uploadImageBytes rejects an image over the size limit before sending it" {
     // no api_key and no network: the size check fails first
     var client = try Client.init(testing.allocator, .{});
@@ -1974,7 +2002,14 @@ test "userAgent names the library, the Zig version and the platform" {
 }
 
 test "every request identifies the library in the User-Agent header" {
-    var client = try Client.init(testing.allocator, .{ .timeout = 30 });
+    try expectUserAgentOnEveryRequest(true);
+    try expectUserAgentOnEveryRequest(false);
+}
+
+/// Send a GET and a POST to a local server, with or without a persistent
+/// connection, and check both carry `user_agent`.
+fn expectUserAgentOnEveryRequest(persistent: bool) !void {
+    var client = try Client.init(testing.allocator, .{ .timeout = 30, .persistent = persistent });
     defer client.deinit();
     const io = client.threaded.io();
 

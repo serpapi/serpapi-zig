@@ -180,7 +180,8 @@ use and focus testing on them. It names the library version, the Zig
 compiler that built the client, and the build target's OS and CPU
 architecture; it carries no search parameters and nothing about your
 account. The client adds no `source` query parameter: a `source` you pass
-yourself, to the constructor or a call, is sent as given.
+yourself, to the constructor or a call, is sent as given, with searches and
+image uploads alike.
 
 Printing the client masks the API key, as serpapi-ruby's `inspect` does —
 the first and last four characters of a key longer than eight, `****`

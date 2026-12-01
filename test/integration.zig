@@ -288,22 +288,24 @@ test "persistent connection performs multiple searches" {
     }
 }
 
-test "searches identify the library in the User-Agent, and a caller's source goes through" {
+test "a caller's source is sent once, and the library adds none" {
     const key = apiKey(testing.allocator) orelse return error.SkipZigTest;
     defer testing.allocator.free(key);
 
-    // The header itself is checked offline: serpapi.com echoes neither it
-    // nor `source` back. This shows the backend accepts both.
-    try testing.expect(std.mem.startsWith(u8, serpapi.user_agent, "serpapi-zig/" ++ serpapi.version ++ " zig/"));
-
-    var client = try serpapi.Client.init(testing.allocator, .{ .api_key = key, .engine = "google", .source = "serpapi-zig-itest" });
+    // serpapi.com echoes neither the User-Agent (checked offline) nor
+    // `source` back, so read the sent URL from lastError(): an archive
+    // lookup of an unknown id is a 404 that costs no search credit.
+    var client = try serpapi.Client.init(testing.allocator, .{ .api_key = key, .source = "serpapi-zig-itest" });
     defer client.deinit();
 
-    var result = try client.search(.{ .q = "coffee" });
-    defer result.deinit();
-    const metadata = result.value.object.get("search_metadata").?.object;
-    try testing.expectEqualStrings("Success", metadata.get("status").?.string);
-    try testing.expect(result.value.object.get("search_parameters").?.object.get("source") == null);
+    try testing.expectError(serpapi.Error.SerpApiError, client.searchArchive("0000000000000000000000fe"));
+    const info = client.lastError().?;
+    try testing.expectEqual(std.http.Status.not_found, info.status.?);
+    const url = info.url.?;
+    try testing.expect(std.mem.startsWith(u8, url, "https://serpapi.com/searches/0000000000000000000000fe.json?"));
+    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, url, "source="));
+    try testing.expect(std.mem.indexOf(u8, url, "source=serpapi-zig-itest") != null);
+    try testing.expect(std.mem.indexOf(u8, url, "serpapi-zig%3A") == null);
 }
 
 /// Smallest valid PNG: a 1x1 transparent pixel.
