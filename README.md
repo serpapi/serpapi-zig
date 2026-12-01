@@ -516,16 +516,15 @@ binaries and merges the two reports.
 
 Full details in [CHANGELOG.md](CHANGELOG.md).
 
-- [Unreleased] Usage reporting in the User-Agent header
-  - Every request identifies the library, the Zig version and the platform in its `User-Agent` header (`serpapi.user_agent`, e.g. `serpapi-zig/1.2.0 zig/0.16.0 (macos; aarch64)`) instead of the `source` query parameter, as serpapi-ruby does
-  - A `source` passed to the constructor is sent once, as given; it was previously sent alongside the library's own
-- [2026-11-05] 1.2.0 Image API, error details and a safer client dump
+- [2026-11-05] 1.2.0 Image API, error details, User-Agent usage reporting and a safer client dump
   - Added `uploadImage()` and `uploadImageBytes()` (and typed `uploadImageAs()` / `uploadImageBytesAs()`) for the [Image API](https://serpapi.com/image-api), returning the `image_id` to use with engines such as `google_lens`. The `api_key` goes in the form body, never in the URL, and images over 500 KiB fail fast with `error.ImageTooLarge`
   - Added `lastError()`, returning a `serpapi.ErrorInfo` with the message, HTTP status, request URL (without the `api_key`) and `search_id` of the last failure
   - Printing a client with `{f}` masks the API key (`abcd****wxyz`)
   - `errorMessage()` and `lastError()` describe the most recent request only: a success or a transport error clears the previous failure
   - **Breaking:** the API key moved out of `Client.params` (use `apiKey()`), `Client.last_error` is now `?serpapi.ErrorInfo`, and `serpapi.Error` gains `ImageTooLarge`. Pin `v1.1.0` to keep the old API
   - `rake release` runs lint, tests, integration tests and oobt, and only from a clean `master`
+  - Every request identifies the library, the Zig version and the platform in its `User-Agent` header (`serpapi.user_agent`, e.g. `serpapi-zig/1.2.0 zig/0.16.0 (macos; aarch64)`) instead of the `source` query parameter, as serpapi-ruby does
+  - A `source` passed to the constructor is sent once, as given; it was previously sent alongside the library's own
 - [2026-09-23] 1.1.0 Markdown output, timeouts and connection reuse
   - Added `md()` and `searchArchiveMd()` for `output=md` results optimized for LLMs and AI agents
   - `serpapi.Error` is exported from the module root, and `serpapi.version` comes from `build.zig.zon`

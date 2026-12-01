@@ -1,28 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Features
-
-- Usage reporting moves from the `source` query parameter to the
-  `User-Agent` header, following serpapi-ruby and SerpApi#11027. Every
-  request (GET and the Image API POST alike) sends
-  `serpapi-zig/<version> zig/<zig version> (<os>; <arch>)`, e.g.
-  `serpapi-zig/1.2.0 zig/0.16.0 (macos; aarch64)`, in place of std.http's
-  default `zig/0.16.0 (std.http)`. The Zig version is the compiler that
-  built the client and the platform is the build target. The value is a
-  compile-time constant, exported as `serpapi.user_agent`
-
-### Behavior changes
-
-- The client no longer adds `source=serpapi-zig:<version>` to request URLs
-  or to the Image API form, so it no longer shows up in `lastError().url`
-  either
-- Fix: a `source` passed to the constructor is sent once, as given.
-  Previously the library appended its own, and the request carried two
-  `source` values. A `source` passed to a call was, and still is, sent as
-  given
-
 ## 1.2.0 (2026-11-05)
 
 ### Features
@@ -52,6 +29,14 @@
 - CI: the coverage job runs on Linux arm64 (Debian trixie container) instead
   of macOS, where kcov hung the unit-test binary until the step timed out on
   every run. It is no longer advisory, and fails below 90% line coverage
+- Usage reporting moves from the `source` query parameter to the
+  `User-Agent` header, following serpapi-ruby and SerpApi#11027. Every
+  request (GET and the Image API POST alike) sends
+  `serpapi-zig/<version> zig/<zig version> (<os>; <arch>)`, e.g.
+  `serpapi-zig/1.2.0 zig/0.16.0 (macos; aarch64)`, in place of std.http's
+  default `zig/0.16.0 (std.http)`. The Zig version is the compiler that
+  built the client and the platform is the build target. The value is a
+  compile-time constant, exported as `serpapi.user_agent`
 
 ### Behavior changes
 
@@ -59,6 +44,13 @@
   every request clears the previous failure, so they return null after a
   success or a transport error. Previously the last failure lingered, and a
   DNS error after a 404 still reported the 404
+- The client no longer adds `source=serpapi-zig:<version>` to request URLs
+  or to the Image API form, so it no longer shows up in `lastError().url`
+  either
+- Fix: a `source` passed to the constructor is sent once, as given.
+  Previously the library appended its own, and the request carried two
+  `source` values. A `source` passed to a call was, and still is, sent as
+  given
 
 ### Breaking changes
 
