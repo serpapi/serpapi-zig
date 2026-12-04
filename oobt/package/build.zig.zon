@@ -1,0 +1,14 @@
+.{
+    .name = .serpapi_oobt,
+    .version = "0.0.0",
+    .fingerprint = 0x4e6198af6f9f6dcc,
+    .minimum_zig_version = "0.16.0",
+    // Empty on purpose: `rake oobt:package` adds serpapi with
+    // `zig fetch --save`, in a temporary copy of this directory.
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "demo.zig",
+    },
+}
