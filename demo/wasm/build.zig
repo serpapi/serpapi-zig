@@ -8,6 +8,12 @@
 //! browser and has no dependency on the library at all).
 
 const std = @import("std");
+const builtin = @import("builtin");
+
+// Zig 0.17 resolves the install prefix while the build runs: `getInstallPath`
+// is gone, and the prefix is a LazyPath the options step resolves. Drop with
+// Zig 0.16 support.
+const zig_0_17 = builtin.zig_version.major > 0 or builtin.zig_version.minor >= 17;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -61,7 +67,11 @@ pub fn build(b: *std.Build) void {
     // Local dev server: static files + a same-origin proxy to serpapi.com
     // (see serve.zig for why the proxy exists).
     const demo_config = b.addOptions();
-    demo_config.addOption([]const u8, "web_dir", b.getInstallPath(.prefix, "web"));
+    if (zig_0_17) {
+        demo_config.addOptionPathUntracked("web_dir", b.graph.path(.install_prefix, "web"));
+    } else {
+        demo_config.addOption([]const u8, "web_dir", b.getInstallPath(.prefix, "web"));
+    }
 
     const serve_exe = b.addExecutable(.{
         .name = "serve",

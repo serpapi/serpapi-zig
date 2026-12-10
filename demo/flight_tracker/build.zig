@@ -6,6 +6,11 @@
 //! into its own build, the same way any user project would.
 
 const std = @import("std");
+const builtin = @import("builtin");
+
+// Zig 0.17 dropped `b.args`: `Run.addPassthruArgs` forwards the arguments
+// after `--` instead. Drop with Zig 0.16 support.
+const zig_0_17 = builtin.zig_version.major > 0 or builtin.zig_version.minor >= 17;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
@@ -29,7 +34,11 @@ pub fn build(b: *std.Build) void {
 
     const run_exe = b.addRunArtifact(exe);
     run_exe.step.dependOn(b.getInstallStep());
-    if (b.args) |args| run_exe.addArgs(args);
+    if (zig_0_17) {
+        run_exe.addPassthruArgs();
+    } else if (b.args) |args| {
+        run_exe.addArgs(args);
+    }
 
     const run_step = b.step("run", "Run the flight tracker demo (needs SERPAPI_KEY)");
     run_step.dependOn(&run_exe.step);

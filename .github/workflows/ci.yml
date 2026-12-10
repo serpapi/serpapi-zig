@@ -8,9 +8,13 @@ on:
 
 jobs:
   test:
+    name: test (zig ${{ matrix.zig }}, ${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
+        # Every supported Zig release: build.zig switches on the version
+        # where the 0.16 and 0.17 build APIs differ.
+        zig: [0.16.0, 0.17.1]
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -18,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: mlugg/setup-zig@v2
         with:
-          version: 0.16.0
+          version: ${{ matrix.zig }}
       - name: Lint (zig fmt --check)
         run: zig build lint
       - name: Build
@@ -37,6 +41,11 @@ jobs:
           zig build --build-file demo/flight_tracker/build.zig
           zig build test --build-file demo/wasm/build.zig --summary all
 
+  # Measured with the newest supported Zig, 0.17.1: the version new users
+  # get, and the only one whose `zig build cov` wiring (install prefix as a
+  # LazyPath) the test matrix doesn't run. src/ is the same code on both
+  # versions.
+  #
   # Runs on Linux arm64 inside Debian trixie, which packages kcov 43:
   # - macOS: kcov hung the unit-test binary under ptrace on the hosted
   #   runner until the step timed out, on every run.
@@ -60,7 +69,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: mlugg/setup-zig@v2
         with:
-          version: 0.16.0
+          version: 0.17.1
 
       - name: Code coverage
         timeout-minutes: 10

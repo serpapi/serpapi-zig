@@ -70,7 +70,7 @@ test "html returns raw page" {
     const page = try client.html(.{ .q = "coffee" });
     defer testing.allocator.free(page);
 
-    try testing.expect(std.ascii.indexOfIgnoreCase(page, "<html") != null);
+    try testing.expect(std.ascii.findIgnoreCase(page, "<html") != null);
 }
 
 test "md returns markdown page" {
@@ -84,7 +84,7 @@ test "md returns markdown page" {
     defer testing.allocator.free(page);
 
     try testing.expect(page.len > 0);
-    try testing.expect(std.ascii.indexOfIgnoreCase(page, "<html") == null);
+    try testing.expect(std.ascii.findIgnoreCase(page, "<html") == null);
 }
 
 test "location API returns Austin locations" {
@@ -178,12 +178,12 @@ test "search archive returns a past search as html, markdown, and typed results"
 
     const page = try client.searchArchiveHtml(search_id);
     defer testing.allocator.free(page);
-    try testing.expect(std.ascii.indexOfIgnoreCase(page, "<html") != null);
+    try testing.expect(std.ascii.findIgnoreCase(page, "<html") != null);
 
     const markdown = try client.searchArchiveMd(search_id);
     defer testing.allocator.free(markdown);
     try testing.expect(markdown.len > 0);
-    try testing.expect(std.ascii.indexOfIgnoreCase(markdown, "<html") == null);
+    try testing.expect(std.ascii.findIgnoreCase(markdown, "<html") == null);
 }
 
 test "locationAs decodes locations into typed structs" {
@@ -267,7 +267,7 @@ test "missing query reports a serpapi error" {
     const result = client.search(.{});
     try testing.expectError(serpapi.Error.SerpApiError, result);
     const message = client.errorMessage().?;
-    try testing.expect(std.ascii.indexOfIgnoreCase(message, "missing query") != null);
+    try testing.expect(std.ascii.findIgnoreCase(message, "missing query") != null);
 }
 
 test "persistent connection performs multiple searches" {
@@ -367,7 +367,7 @@ test "uploadImageBytes rejects an invalid api key" {
 
     try testing.expectError(serpapi.Error.SerpApiError, client.uploadImageBytes(png_1x1, "image.png", .{}));
     const message = client.errorMessage().?;
-    try testing.expect(std.ascii.indexOfIgnoreCase(message, "invalid api key") != null);
+    try testing.expect(std.ascii.findIgnoreCase(message, "invalid api key") != null);
     try testing.expect(std.mem.indexOf(u8, message, "invalid_api_key") == null);
     try testing.expectEqualStrings("https://serpapi.com/image", client.lastError().?.url.?);
 }
