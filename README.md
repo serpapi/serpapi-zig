@@ -23,7 +23,7 @@ Zig 0.16.0 or higher is required.
 Add the dependency to your project:
 
 ```bash
-zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.1.0'
+zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.2.0'
 ```
 
 Then wire the module in your `build.zig`:
@@ -46,7 +46,7 @@ selects which one you get:
 
 ```bash
 # a released version (recommended)
-zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.1.0'
+zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.2.0'
 
 # the development branch — moves, may break
 zig fetch --save 'git+https://github.com/serpapi/serpapi-zig'
@@ -77,7 +77,7 @@ resolves to the old package, and the build quietly keeps using it.
 A release tarball works too, and produces the same hash as its tag:
 
 ```bash
-zig fetch --save 'https://github.com/serpapi/serpapi-zig/archive/refs/tags/v1.1.0.tar.gz'
+zig fetch --save 'https://github.com/serpapi/serpapi-zig/archive/refs/tags/v1.2.0.tar.gz'
 ```
 
 Released versions are listed on the
@@ -432,6 +432,21 @@ zig build test --build-file demo/wasm/build.zig
 A `Rakefile` wraps the same steps for anyone used to the other SerpApi
 libraries — `rake --tasks` lists them all.
 
+`rake oobt:package` tests the published package the way a user gets it.
+It copies `oobt/package`, a standalone project with no dependency, to a
+temporary directory, runs `zig fetch --save` there against GitHub, and runs
+the out-of-box demo on what it fetched. It fetches the release tag by
+default, or any branch, tag or commit with `REF`:
+
+```bash
+rake oobt:package              # v<version from build.zig.zon>
+REF=master rake oobt:package   # what the next release would ship
+```
+
+`rake release` runs it on the new tag once the tag is pushed, and then
+refreshes the pinned-dependency example above with the fetched URL and
+hash, for you to commit.
+
 ## Cross compilation
 
 Zig cross-compiles without a toolchain to install, so the library builds for
@@ -494,7 +509,7 @@ zig build cov
 open zig-out/coverage/merged/kcov-merged/index.html
 ```
 
-Current state: **98.28% of lines covered** (974 of 991) with `SERPAPI_KEY`
+Current state: **98.29% of lines covered** (975 of 992) with `SERPAPI_KEY`
 set, as measured by CI, which publishes the figure to every job summary and
 fails below 90%. Without a key, the tests covering `html`, `md`,
 `searchArchive`, and `account` skip themselves rather than fail, so those
@@ -517,13 +532,14 @@ binaries and merges the two reports.
 
 Full details in [CHANGELOG.md](CHANGELOG.md).
 
-- [2026-11-30] 1.2.0 Image API, error details, User-Agent usage reporting and a safer client dump
+- [2026-12-04] 1.2.0 Image API, error details, User-Agent usage reporting and a safer client dump
   - Added `uploadImage()` and `uploadImageBytes()` (and typed `uploadImageAs()` / `uploadImageBytesAs()`) for the [Image API](https://serpapi.com/image-api), returning the `image_id` to use with engines such as `google_lens`. The `api_key` goes in the form body, never in the URL, and images over 500 KiB fail fast with `error.ImageTooLarge`
   - Added `lastError()`, returning a `serpapi.ErrorInfo` with the message, HTTP status, request URL (without the `api_key`) and `search_id` of the last failure
   - Printing a client with `{f}` masks the API key (`abcd****wxyz`)
   - `errorMessage()` and `lastError()` describe the most recent request only: a success or a transport error clears the previous failure
   - **Breaking:** the API key moved out of `Client.params` (use `apiKey()`), `Client.last_error` is now `?serpapi.ErrorInfo`, and `serpapi.Error` gains `ImageTooLarge`. Pin `v1.1.0` to keep the old API
-  - `rake release` runs lint, tests, integration tests and oobt, and only from a clean `master`
+  - `rake release` runs lint, tests, integration tests and oobt, only from a clean `master` identical to `origin/master`, and only once the CHANGELOG, the README install commands and the release date match the version. After pushing the tag, it fetches it as a user would (`rake oobt:package`)
+  - CI tests Windows again. With Zig 0.16.0, a refused connection on Windows is reported as `error.Unexpected`
   - Every request identifies the library, the Zig version and the platform in its `User-Agent` header (`serpapi.user_agent`, e.g. `serpapi-zig/1.2.0 zig/0.16.0 (macos; aarch64)`) instead of the `source` query parameter, as serpapi-ruby does
   - A `source` passed to the constructor is sent once, as given; it was previously sent alongside the library's own
 - [2026-09-23] 1.1.0 Markdown output, timeouts and connection reuse

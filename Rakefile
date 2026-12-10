@@ -5,6 +5,36 @@
 # The Zig build system does the real work; these tasks mirror the
 # serpapi-ruby Rakefile so every SerpApi library automates the same steps.
 
+require 'date'
+require 'tmpdir'
+
+REPO_URL = 'https://github.com/serpapi/serpapi-zig'
+
+# The version lives in one place, build.zig.zon.
+def zon_version
+  version = File.read('build.zig.zon')[/\.version\s*=\s*"([^"]+)"/, 1]
+  raise 'cannot read version from build.zig.zon' if version.nil?
+
+  version
+end
+
+# Point the README's pinned-dependency example at `tag`, with the url and
+# hash that `zig fetch --save` recorded for it.
+def update_readme_pin(tag, url, hash)
+  replacements = {
+    /Pinning `v[^`]+`, for instance, produced:/ => "Pinning `#{tag}`, for instance, produced:",
+    %r{\.url = "git\+https://github\.com/serpapi/serpapi-zig\?ref=[^"]+"} => %(.url = "#{url}"),
+    /\.hash = "serpapi-[^"]+"/ => %(.hash = "#{hash}")
+  }
+  readme = File.read('README.md')
+  replacements.each do |pattern, text|
+    raise "README.md: no match for #{pattern.inspect}" unless readme.match?(pattern)
+
+    readme = readme.sub(pattern) { text }
+  end
+  File.write('README.md', readme)
+end
+
 # Cross-compilation targets, named after the CPU architectures listed in
 # https://zig.guide/build-system/cross-compilation
 # Zig spells i386 as "x86"; every other name maps one to one.
@@ -20,6 +50,38 @@ TARGETS = {
 desc 'run out of box testing using the local build'
 task oobt: %i[lint build] do
   sh 'zig build oobt'
+end
+
+namespace :oobt do
+  desc 'out-of-box test of the published package: zig fetch a git ref (REF, default: the ' \
+       'release tag) into a fresh copy of oobt/package and run the demo (needs SERPAPI_KEY)'
+  task :package, [:ref] do |_task, args|
+    raise 'SERPAPI_KEY is required: the demo runs a live search' if ENV['SERPAPI_KEY'].to_s.empty?
+
+    tag = "v#{zon_version}"
+    ref = args[:ref] || ENV.fetch('REF', tag)
+    url = hash = nil
+    Dir.mktmpdir('serpapi-zig-oobt-') do |dir|
+      cp %w[oobt/package/build.zig oobt/package/build.zig.zon oobt/demo.zig], dir
+      Dir.chdir(dir) do
+        # exactly what the README tells users to run
+        sh "zig fetch --save '#{REPO_URL.sub('https://', 'git+https://')}##{ref}'"
+        sh 'zig build run'
+        zon = File.read('build.zig.zon')
+        url = zon[/\.url = "([^"]+)"/, 1]
+        hash = zon[/\.hash = "([^"]+)"/, 1]
+      end
+    end
+    raise 'zig fetch --save recorded no url or hash' if url.nil? || hash.nil?
+
+    puts "fetched: #{url}", "hash:    #{hash}"
+    next unless ref == tag
+
+    raise "#{tag} holds #{hash}, not version #{zon_version}" unless hash.start_with?("serpapi-#{zon_version}-")
+
+    update_readme_pin(tag, url, hash)
+    puts "README.md: the pinned-dependency example now shows #{tag}; commit it"
+  end
 end
 
 desc 'execute all the steps except release'
@@ -128,7 +190,7 @@ namespace :install do
 end
 
 namespace :release do
-  desc 'fail fast unless on a clean master with SERPAPI_KEY set'
+  desc 'fail fast unless on a clean master, identical to origin/master, with SERPAPI_KEY set'
   task :preflight do
     # release pushes master and the tag, so it must run from master
     branch = `git rev-parse --abbrev-ref HEAD`.strip
@@ -140,16 +202,41 @@ namespace :release do
     raise 'git status failed' unless $?.success?
     raise "working tree is dirty, commit first:\n#{dirty}" unless dirty.strip.empty?
     raise 'SERPAPI_KEY is required: without it the integration tests skip' if ENV['SERPAPI_KEY'].to_s.empty?
+
+    # the tag goes on HEAD, so HEAD must be exactly what GitHub's master holds
+    sh 'git fetch --quiet origin master'
+    head = `git rev-parse HEAD`.strip
+    upstream = `git rev-parse origin/master`.strip
+    unless head == upstream
+      raise "HEAD #{head[0, 7]} is not origin/master #{upstream[0, 7]}: run `git pull --ff-only` (or push) first"
+    end
+  end
+
+  desc "fail unless CHANGELOG.md and README.md announce this version, dated today"
+  task :docs do
+    version = zon_version
+    today = Date.today.iso8601
+
+    latest, date = File.read('CHANGELOG.md').match(/^## (\S+) \((\d{4}-\d{2}-\d{2})\)$/)&.captures
+    raise "CHANGELOG.md: the latest entry is #{latest.inspect}, not #{version}" unless latest == version
+    raise "CHANGELOG.md: #{version} is dated #{date}; the release date is today, #{today}" unless date == today
+
+    readme = File.read('README.md')
+    stale = readme.scan(%r{serpapi-zig(?:#|/archive/refs/tags/)v(\d+\.\d+\.\d+)}).flatten.uniq - [version]
+    raise "README.md: install commands pin v#{stale.join(', v')}, not v#{version}" unless stale.empty?
+
+    date = readme[/^- \[(\d{4}-\d{2}-\d{2})\] #{Regexp.escape(version)} /, 1]
+    raise "README.md: the Changelog section dates #{version} #{date.inspect}, not #{today}" unless date == today
   end
 end
 
-desc 'release: run every check, then tag the current version and push it to GitHub'
-task release: %i[release:preflight lint test itest oobt] do
-  version = File.read('build.zig.zon')[/\.version\s*=\s*"([^"]+)"/, 1]
-  raise 'cannot read version from build.zig.zon' if version.nil?
-
+desc 'release: check the docs, run every check, tag the version, push it, then fetch the tag as a user would'
+task release: %i[release:preflight release:docs lint test itest oobt] do
+  version = zon_version
   puts "releasing v#{version}"
   sh "git tag -a v#{version} -m 'Release v#{version}'"
-  sh 'git push origin master --tags'
-  puts "released: https://github.com/serpapi/serpapi-zig/releases/tag/v#{version}"
+  # master is already on GitHub (preflight); push this tag only, not every local tag
+  sh "git push origin v#{version}"
+  puts "released: #{REPO_URL}/releases/tag/v#{version}"
+  Rake::Task['oobt:package'].invoke("v#{version}")
 end

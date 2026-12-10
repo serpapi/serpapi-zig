@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 (2026-11-30)
+## 1.2.0 (2026-12-04)
 
 ### Features
 
@@ -25,7 +25,22 @@
 - `rake release` runs `lint`, `test`, `itest` and `oobt` before tagging,
   and refuses to start unless it runs from `master` with `SERPAPI_KEY` set
   and an empty `git status --porcelain` (the previous `git diff --quiet`
-  missed staged and untracked files)
+  missed staged and untracked files). HEAD must also equal `origin/master`
+  after a fetch, so a stale checkout can't tag an older commit, and only the
+  new tag is pushed
+- `rake release:docs`, run by `rake release`, checks that `CHANGELOG.md` and
+  the README's Changelog section announce the version from `build.zig.zon`,
+  dated today, and that the README install commands pin it
+- `rake oobt:package` runs the out-of-box demo against the published
+  package: it fetches a git ref (the release tag by default, any ref with
+  `REF=`) with `zig fetch --save` into a copy of `oobt/package`, a standalone
+  consumer project, and builds and runs it there. `rake release` runs it on
+  the new tag, checks the fetched version, and refreshes the README's
+  pinned-dependency example
+- CI tests Windows again (`windows-latest`: lint, build, unit tests and
+  demos). With Zig 0.16.0, a refused connection on Windows is reported as
+  `error.Unexpected`: std's `netConnectIpWindows` does not map
+  `STATUS_CONNECTION_REFUSED`
 - CI: the coverage job runs on Linux arm64 (Debian trixie container) instead
   of macOS, where kcov hung the unit-test binary until the step timed out on
   every run. It is no longer advisory, and fails below 90% line coverage
