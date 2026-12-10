@@ -18,12 +18,12 @@ Query a vast range of data at scale, including web search results, flight schedu
 
 ## Installation
 
-Zig 0.16.0 or higher is required.
+Zig 0.16 or 0.17 is required. CI tests Zig 0.16.0 and 0.17.1.
 
 Add the dependency to your project:
 
 ```bash
-zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.2.0'
+zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.2.1'
 ```
 
 Then wire the module in your `build.zig`:
@@ -46,7 +46,7 @@ selects which one you get:
 
 ```bash
 # a released version (recommended)
-zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.2.0'
+zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.2.1'
 
 # the development branch — moves, may break
 zig fetch --save 'git+https://github.com/serpapi/serpapi-zig'
@@ -77,7 +77,7 @@ resolves to the old package, and the build quietly keeps using it.
 A release tarball works too, and produces the same hash as its tag:
 
 ```bash
-zig fetch --save 'https://github.com/serpapi/serpapi-zig/archive/refs/tags/v1.2.0.tar.gz'
+zig fetch --save 'https://github.com/serpapi/serpapi-zig/archive/refs/tags/v1.2.1.tar.gz'
 ```
 
 Released versions are listed on the
@@ -170,8 +170,8 @@ The client reports its configuration back:
 ```zig
 client.engine()     // ?[]const u8: default engine, "google" here
 client.apiKey()     // ?[]const u8: the API key given to the constructor
-serpapi.version     // the library version, "1.2.0"
-serpapi.user_agent  // "serpapi-zig/1.2.0 zig/0.16.0 (macos; aarch64)"
+serpapi.version     // the library version, "1.2.1"
+serpapi.user_agent  // "serpapi-zig/1.2.1 zig/0.16.0 (macos; aarch64)"
 ```
 
 Every request sends `serpapi.user_agent` as its `User-Agent` header, so
@@ -532,6 +532,9 @@ binaries and merges the two reports.
 
 Full details in [CHANGELOG.md](CHANGELOG.md).
 
+- [2026-12-10] 1.2.1 Zig 0.17 support
+  - Builds with Zig 0.17 as well as Zig 0.16; 1.2.0 failed to build on Zig 0.17.1. No API change
+  - CI tests Zig 0.16.0 and 0.17.1 on Linux, macOS and Windows
 - [2026-12-09] 1.2.0 Image API, error details, User-Agent usage reporting and a safer client dump
   - Added `uploadImage()` and `uploadImageBytes()` (and typed `uploadImageAs()` / `uploadImageBytesAs()`) for the [Image API](https://serpapi.com/image-api), returning the `image_id` to use with engines such as `google_lens`. The `api_key` goes in the form body, never in the URL, and images over 500 KiB fail fast with `error.ImageTooLarge`
   - Added `lastError()`, returning a `serpapi.ErrorInfo` with the message, HTTP status, request URL (without the `api_key`) and `search_id` of the last failure
