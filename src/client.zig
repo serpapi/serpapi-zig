@@ -1685,10 +1685,11 @@ test "lastError only describes the most recent request" {
     server.deinit(io); // nobody listens on the port any more
     listening = false;
     body.clearRetainingCapacity();
-    // On Windows, Zig 0.16.0 reports a refused connection as
+    // On Windows, Zig 0.16 reports a refused connection as
     // error.Unexpected: std.Io.Threaded.netConnectIpWindows does not map
-    // STATUS_CONNECTION_REFUSED.
-    const refused = if (builtin.os.tag == .windows) error.Unexpected else error.ConnectionRefused;
+    // STATUS_CONNECTION_REFUSED. Zig 0.17 maps it to error.ConnectionRefused.
+    const zig_0_16 = builtin.zig_version.major == 0 and builtin.zig_version.minor < 17;
+    const refused = if (builtin.os.tag == .windows and zig_0_16) error.Unexpected else error.ConnectionRefused;
     try testing.expectError(refused, client.fetch(.{ .url = url }, &body.writer));
     try testing.expectEqual(@as(?ErrorInfo, null), client.lastError());
 }
