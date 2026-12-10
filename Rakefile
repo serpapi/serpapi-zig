@@ -212,7 +212,8 @@ namespace :release do
     end
   end
 
-  desc "fail unless CHANGELOG.md and README.md announce this version, dated today"
+  desc "fail unless CHANGELOG.md and README.md announce this version, dated today, and every " \
+       "install command (README.md, the demos' READMEs and build.zig.zon) pins it"
   task :docs do
     version = zon_version
     today = Date.today.iso8601
@@ -221,9 +222,12 @@ namespace :release do
     raise "CHANGELOG.md: the latest entry is #{latest.inspect}, not #{version}" unless latest == version
     raise "CHANGELOG.md: #{version} is dated #{date}; the release date is today, #{today}" unless date == today
 
+    ['README.md', *Dir.glob('demo/*/{README.md,build.zig.zon}').sort].each do |file|
+      stale = File.read(file).scan(%r{serpapi-zig(?:#|/archive/refs/tags/)v(\d+\.\d+\.\d+)}).flatten.uniq - [version]
+      raise "#{file}: install commands pin v#{stale.join(', v')}, not v#{version}" unless stale.empty?
+    end
+
     readme = File.read('README.md')
-    stale = readme.scan(%r{serpapi-zig(?:#|/archive/refs/tags/)v(\d+\.\d+\.\d+)}).flatten.uniq - [version]
-    raise "README.md: install commands pin v#{stale.join(', v')}, not v#{version}" unless stale.empty?
 
     date = readme[/^- \[(\d{4}-\d{2}-\d{2})\] #{Regexp.escape(version)} /, 1]
     raise "README.md: the Changelog section dates #{version} #{date.inspect}, not #{today}" unless date == today

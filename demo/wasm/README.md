@@ -114,7 +114,7 @@ dependency on the library at all:
 1. A `serpapi` entry under `.dependencies` in `build.zig.zon`. This demo
    points it at the parent directory with `.path = "../.."` since it lives
    inside the serpapi-zig repo itself — an external project instead runs
-   `zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.0.0'`,
+   `zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.2.1'`,
    which writes a `url` + `hash` pair there. See the main
    [README's "Installation" section](../../README.md#installation).
 2. `b.dependency("serpapi", .{...}).module("serpapi")` in `build.zig`,

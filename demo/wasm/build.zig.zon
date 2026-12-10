@@ -8,7 +8,7 @@
         // points straight at the parent directory instead of fetching a
         // release. A real, standalone project instead runs:
         //
-        //   zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.0.0'
+        //   zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.2.1'
         //
         // which writes a `url` + `hash` pair here — see the main
         // README's "Installation" section for details.
