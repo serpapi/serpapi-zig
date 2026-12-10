@@ -532,7 +532,7 @@ binaries and merges the two reports.
 
 Full details in [CHANGELOG.md](CHANGELOG.md).
 
-- [2026-12-04] 1.2.0 Image API, error details, User-Agent usage reporting and a safer client dump
+- [2026-12-09] 1.2.0 Image API, error details, User-Agent usage reporting and a safer client dump
   - Added `uploadImage()` and `uploadImageBytes()` (and typed `uploadImageAs()` / `uploadImageBytesAs()`) for the [Image API](https://serpapi.com/image-api), returning the `image_id` to use with engines such as `google_lens`. The `api_key` goes in the form body, never in the URL, and images over 500 KiB fail fast with `error.ImageTooLarge`
   - Added `lastError()`, returning a `serpapi.ErrorInfo` with the message, HTTP status, request URL (without the `api_key`) and `search_id` of the last failure
   - Printing a client with `{f}` masks the API key (`abcd****wxyz`)
