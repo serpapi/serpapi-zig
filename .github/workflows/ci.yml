@@ -13,8 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         # Every supported Zig release: build.zig switches on the version
-        # where the 0.16 and 0.17 build APIs differ.
-        zig: [0.16.0, 0.17.1]
+        # where the 0.16 and 0.17 build APIs differ. Quoted: YAML would
+        # read a version such as 0.20 as the number 0.2.
+        zig: ['0.16.0', '0.17.1']
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -29,8 +30,10 @@ jobs:
         run: zig build
       - name: Unit tests
         run: zig build test --summary all
+      # Live, so once per Zig version per push: here for 0.16.0, and in
+      # the coverage job (zig build cov runs them) for 0.17.1.
       - name: Integration tests
-        if: ${{ matrix.os == 'ubuntu-latest' }}
+        if: ${{ matrix.os == 'ubuntu-latest' && matrix.zig == '0.16.0' }}
         env:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
         run: zig build itest --summary all
@@ -41,10 +44,9 @@ jobs:
           zig build --build-file demo/flight_tracker/build.zig
           zig build test --build-file demo/wasm/build.zig --summary all
 
-  # Measured with the newest supported Zig, 0.17.1: the version new users
-  # get, and the only one whose `zig build cov` wiring (install prefix as a
-  # LazyPath) the test matrix doesn't run. src/ is the same code on both
-  # versions.
+  # Measured with the newest supported Zig, 0.17.1, the version new users
+  # get. This is also the 0.17.1 live run of the integration tests. No other
+  # job runs `zig build cov`, so its Zig 0.16 wiring is not exercised in CI.
   #
   # Runs on Linux arm64 inside Debian trixie, which packages kcov 43:
   # - macOS: kcov hung the unit-test binary under ptrace on the hosted
