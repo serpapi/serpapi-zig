@@ -535,7 +535,7 @@ Full details in [CHANGELOG.md](CHANGELOG.md).
 - [2026-12-10] 1.2.1 Zig 0.17 support
   - Builds with Zig 0.17 as well as Zig 0.16; 1.2.0 failed to build on Zig 0.17.1. No API change
   - CI tests Zig 0.16.0 and 0.17.1 on Linux, macOS and Windows
-  - On Windows, Zig 0.17 reports a refused connection as `error.ConnectionRefused`; Zig 0.16 still reports `error.Unexpected`
+  - **Behavior change:** on Windows, Zig 0.17 reports a refused connection as `error.ConnectionRefused`; Zig 0.16 still reports `error.Unexpected`
 - [2026-12-09] 1.2.0 Image API, error details, User-Agent usage reporting and a safer client dump
   - Added `uploadImage()` and `uploadImageBytes()` (and typed `uploadImageAs()` / `uploadImageBytesAs()`) for the [Image API](https://serpapi.com/image-api), returning the `image_id` to use with engines such as `google_lens`. The `api_key` goes in the form body, never in the URL, and images over 500 KiB fail fast with `error.ImageTooLarge`
   - Added `lastError()`, returning a `serpapi.ErrorInfo` with the message, HTTP status, request URL (without the `api_key`) and `search_id` of the last failure
