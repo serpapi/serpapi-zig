@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.1 (2026-12-10)
+
+### Fixes
+
+- serpapi-zig builds with Zig 0.17. With 1.2.0, every `zig build`
+  failed on Zig 0.17.1, including in a project that had just added serpapi
+  with `zig fetch --save`. Zig 0.16 keeps working, and the API is unchanged
+- CI tests Zig 0.16.0 and 0.17.1 on Linux, macOS and Windows
+
+### Behavior changes
+
+- On Windows, Zig 0.17 reports a refused connection as
+  `error.ConnectionRefused`; Zig 0.16 still reports `error.Unexpected`
+
 ## 1.2.0 (2026-12-09)
 
 ### Features

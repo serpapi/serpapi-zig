@@ -194,14 +194,14 @@ pub const Client = struct {
         errdefer self.freeParams();
         errdefer self.freeApiKey();
 
-        inline for (@typeInfo(@TypeOf(options)).@"struct".fields) |field| {
-            if (comptime isConfigOption(field.name)) continue;
-            if (comptime std.mem.eql(u8, field.name, "api_key")) {
+        inline for (comptime std.meta.fieldNames(@TypeOf(options))) |name| {
+            if (comptime isConfigOption(name)) continue;
+            if (comptime std.mem.eql(u8, name, "api_key")) {
                 const key = try allocator.dupe(u8, options.api_key);
                 self.api_key = .{ .ptr = key.ptr, .len = key.len };
                 continue;
             }
-            try self.addParamValue(field.name, @field(options, field.name));
+            try self.addParamValue(name, @field(options, name));
         }
 
         return self;
@@ -635,13 +635,13 @@ pub const Client = struct {
         try w.print("https://{s}{s}", .{ backend, endpoint });
 
         var separator: u8 = '?';
-        inline for (@typeInfo(@TypeOf(params)).@"struct".fields) |field| {
-            if (mode == .omit and comptime std.mem.eql(u8, field.name, "api_key")) continue;
+        inline for (comptime std.meta.fieldNames(@TypeOf(params))) |name| {
+            if (mode == .omit and comptime std.mem.eql(u8, name, "api_key")) continue;
             try w.writeByte(separator);
             separator = '&';
-            try std.Uri.Component.percentEncode(w, field.name, isUrlSafe);
+            try std.Uri.Component.percentEncode(w, name, isUrlSafe);
             try w.writeByte('=');
-            try writeValue(w, @field(params, field.name));
+            try writeValue(w, @field(params, name));
         }
         for (extra) |item| {
             if (hasParam(params, item.key)) continue;
@@ -668,8 +668,8 @@ pub const Client = struct {
     }
 
     fn hasParam(params: anytype, key: []const u8) bool {
-        inline for (@typeInfo(@TypeOf(params)).@"struct".fields) |field| {
-            if (std.mem.eql(u8, field.name, key)) return true;
+        inline for (comptime std.meta.fieldNames(@TypeOf(params))) |name| {
+            if (std.mem.eql(u8, name, key)) return true;
         }
         return false;
     }
@@ -747,12 +747,12 @@ pub const Client = struct {
         file_name: []const u8,
         params: anytype,
     ) std.Io.Writer.Error!void {
-        inline for (@typeInfo(@TypeOf(params)).@"struct".fields) |field| {
-            if (comptime std.mem.eql(u8, field.name, "image")) {
+        inline for (comptime std.meta.fieldNames(@TypeOf(params))) |name| {
+            if (comptime std.mem.eql(u8, name, "image")) {
                 @compileError("the `image` form field carries the uploaded file; it cannot be a parameter");
             }
-            try writeFormFieldHead(w, boundary, field.name);
-            try writeFormValue(w, @field(params, field.name));
+            try writeFormFieldHead(w, boundary, name);
+            try writeFormValue(w, @field(params, name));
             try w.writeAll("\r\n");
         }
         inline for (.{ "api_key", "source" }) |key| {
@@ -929,7 +929,7 @@ pub const Client = struct {
             // Follow up to 3 redirects for a GET, as std.http.Client.fetch
             // does. A POST is not repeatable: a redirect comes back as its
             // non-200 status rather than being replayed as a GET.
-            .redirect_behavior = if (request.body == null) @enumFromInt(3) else .unhandled,
+            .redirect_behavior = if (request.body == null) .init(3) else .unhandled,
             .keep_alive = keep_alive,
             .headers = .{
                 .user_agent = .{ .override = user_agent },
@@ -1685,10 +1685,11 @@ test "lastError only describes the most recent request" {
     server.deinit(io); // nobody listens on the port any more
     listening = false;
     body.clearRetainingCapacity();
-    // On Windows, Zig 0.16.0 reports a refused connection as
+    // On Windows, Zig 0.16 reports a refused connection as
     // error.Unexpected: std.Io.Threaded.netConnectIpWindows does not map
-    // STATUS_CONNECTION_REFUSED.
-    const refused = if (builtin.os.tag == .windows) error.Unexpected else error.ConnectionRefused;
+    // STATUS_CONNECTION_REFUSED. Zig 0.17 maps it to error.ConnectionRefused.
+    const zig_0_16 = builtin.zig_version.major == 0 and builtin.zig_version.minor < 17;
+    const refused = if (builtin.os.tag == .windows and zig_0_16) error.Unexpected else error.ConnectionRefused;
     try testing.expectError(refused, client.fetch(.{ .url = url }, &body.writer));
     try testing.expectEqual(@as(?ErrorInfo, null), client.lastError());
 }
