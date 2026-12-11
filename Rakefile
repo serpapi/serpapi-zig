@@ -18,23 +18,6 @@ def zon_version
   version
 end
 
-# Point the README's pinned-dependency example at `tag`, with the url and
-# hash that `zig fetch --save` recorded for it.
-def update_readme_pin(tag, url, hash)
-  replacements = {
-    /Pinning `v[^`]+`, for instance, produced:/ => "Pinning `#{tag}`, for instance, produced:",
-    %r{\.url = "git\+https://github\.com/serpapi/serpapi-zig\?ref=[^"]+"} => %(.url = "#{url}"),
-    /\.hash = "serpapi-[^"]+"/ => %(.hash = "#{hash}")
-  }
-  readme = File.read('README.md')
-  replacements.each do |pattern, text|
-    raise "README.md: no match for #{pattern.inspect}" unless readme.match?(pattern)
-
-    readme = readme.sub(pattern) { text }
-  end
-  File.write('README.md', readme)
-end
-
 # Cross-compilation targets, named after the CPU architectures listed in
 # https://zig.guide/build-system/cross-compilation
 # Zig spells i386 as "x86"; every other name maps one to one.
@@ -78,9 +61,6 @@ namespace :oobt do
     next unless ref == tag
 
     raise "#{tag} holds #{hash}, not version #{zon_version}" unless hash.start_with?("serpapi-#{zon_version}-")
-
-    update_readme_pin(tag, url, hash)
-    puts "README.md: the pinned-dependency example now shows #{tag}; commit it"
   end
 end
 
