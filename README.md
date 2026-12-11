@@ -480,7 +480,7 @@ binaries and merges the two reports.
 
 Full details in [CHANGELOG.md](CHANGELOG.md).
 
-- [2026-12-10] 1.2.1 Zig 0.17 support
+- [2026-12-11] 1.2.1 Zig 0.17 support
   - Builds with Zig 0.17 as well as Zig 0.16; 1.2.0 failed to build on Zig 0.17.1. No API change
   - CI tests Zig 0.16.0 and 0.17.1 on Linux, macOS and Windows
   - **Behavior change:** on Windows, Zig 0.17 reports a refused connection as `error.ConnectionRefused`; Zig 0.16 still reports `error.Unexpected`
