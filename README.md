@@ -36,57 +36,6 @@ const serpapi = b.dependency("serpapi", .{
 exe.root_module.addImport("serpapi", serpapi.module("serpapi"));
 ```
 
-### Versioning
-
-Zig has no central package registry, so there is no version *range* to
-resolve: a dependency is a URL plus a content hash. Releases are published
-as git tags named `vMAJOR.MINOR.PATCH`, following
-[semantic versioning](https://semver.org), and the fragment after `#`
-selects which one you get:
-
-```bash
-# a released version (recommended)
-zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.2.1'
-
-# the development branch — moves, may break
-zig fetch --save 'git+https://github.com/serpapi/serpapi-zig'
-
-# an exact commit; the SHA must be the full 40 characters
-zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#4451c6c4b5a2dc68d7249a2a97f032470ab2070d'
-```
-
-Whichever form you use, `--save` resolves it at fetch time and records the
-result as an immutable pin, so a tag that is later moved cannot change your
-build. Pinning `v1.1.0`, for instance, produced:
-
-```zig
-.dependencies = .{
-    .serpapi = .{
-        .url = "git+https://github.com/serpapi/serpapi-zig?ref=v1.1.0#2cdc4e1c8af19139d1c92678c827238712ed8e70",
-        .hash = "serpapi-1.1.0-PYmxE5oUAQAIGYd_5Z3eHW6qKfMiekEOF0zNe32ZVamE",
-    },
-},
-```
-
-The `hash` — not the URL — is what actually identifies the package, so
-always upgrade by re-running `zig fetch --save` with the new tag, which
-rewrites the URL, the resolved commit and the hash together. Editing the
-version in the URL by hand does *not* upgrade anything: the old hash still
-resolves to the old package, and the build quietly keeps using it.
-
-A release tarball works too, and produces the same hash as its tag:
-
-```bash
-zig fetch --save 'https://github.com/serpapi/serpapi-zig/archive/refs/tags/v1.2.1.tar.gz'
-```
-
-Released versions are listed on the
-[releases page](https://github.com/serpapi/serpapi-zig/releases); changes
-are recorded in [CHANGELOG.md](CHANGELOG.md). The version number lives in
-one place, `build.zig.zon`: `build.zig` forwards it to the library as
-`serpapi.version`, which is what the client reports to serpapi.com in its
-`User-Agent` header, and `rake release` reads it to name the tag.
-
 ## Simple Usage
 
 Query parameters are plain anonymous structs — field names are parameter
@@ -443,9 +392,8 @@ rake oobt:package              # v<version from build.zig.zon>
 REF=master rake oobt:package   # what the next release would ship
 ```
 
-`rake release` runs it on the new tag once the tag is pushed, and then
-refreshes the pinned-dependency example above with the fetched URL and
-hash, for you to commit.
+`rake release` runs it on the new tag once the tag is pushed, and checks
+that the package it fetched carries the version being released.
 
 ## Cross compilation
 
