@@ -262,6 +262,34 @@ test "search archive returns a past search as html, markdown, and typed results"
     try testing.expect(std.ascii.findIgnoreCase(markdown, "<html") == null);
 }
 
+test "a default output does not change the format a method returns" {
+    const key = apiKey(testing.allocator) orelse return error.SkipZigTest;
+    defer testing.allocator.free(key);
+
+    var client = try serpapi.Client.init(testing.allocator, .{ .api_key = key, .engine = "google", .output = "md" });
+    defer client.deinit();
+
+    var original = try client.search(.{ .q = "coffee" });
+    defer original.deinit();
+    const search_id = original.value.object.get("search_metadata").?.object.get("id").?.string;
+
+    var archived = try client.searchArchive(search_id);
+    defer archived.deinit();
+    try testing.expect(archived.value.object.get("organic_results") != null);
+
+    const page = try client.searchArchiveHtml(search_id);
+    defer testing.allocator.free(page);
+    try testing.expect(std.ascii.findIgnoreCase(page, "<html") != null);
+
+    const markdown = try client.searchArchiveMd(search_id);
+    defer testing.allocator.free(markdown);
+    try testing.expect(std.ascii.findIgnoreCase(markdown, "<html") == null);
+
+    var extracted = try client.extract(.{ .url = "https://example.com/" });
+    defer extracted.deinit();
+    try testing.expect(extracted.value.object.get("markdown") != null);
+}
+
 test "locationAs decodes locations into typed structs" {
     var client = try serpapi.Client.init(testing.allocator, .{});
     defer client.deinit();
