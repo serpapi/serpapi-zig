@@ -546,7 +546,7 @@ binaries and merges the two reports.
 
 Full details in [CHANGELOG.md](CHANGELOG.md).
 
-- [unreleased] 1.3.0 Extract API and Zig 0.17 support
+- [2026-12-31] 1.3.0 Extract API and Zig 0.17 support
   - Added `extract()` (and typed `extractAs()`) for the [Extract API](https://serpapi.com/extract-api): the content of any public web page as Markdown, the URLs of a website, or a crawl
   - Builds with Zig 0.17 as well as Zig 0.16; 1.2.0 failed to build on Zig 0.17.1
   - Fixed a default `output` set in the constructor, which made `searchArchiveHtml()` return another format and the JSON methods fail
