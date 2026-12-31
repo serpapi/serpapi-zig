@@ -2,6 +2,7 @@
 //!
 //! Features:
 //!  * search API (JSON, raw HTML, and Markdown)
+//!  * extract API (the content of any public web page)
 //!  * location API
 //!  * account API
 //!  * search archive API
@@ -276,6 +277,58 @@ pub const Client = struct {
             &.{.{ .key = "output", .value = "md" }};
         return self.getRaw("/search", params, extra);
     }
+
+    /// Extract the content of any public web page using the Extract API, as
+    /// a dynamic JSON tree: the main content as Markdown, along with page
+    /// information, meta tags, structured data, links and images. For typed
+    /// decoding see `extractAs`.
+    ///
+    /// ```zig
+    /// var page = try client.extract(.{ .url = "https://example.com/" });
+    /// defer page.deinit();
+    /// const markdown = page.value.object.get("markdown").?.string;
+    /// ```
+    ///
+    /// `params` must include `url`, the absolute http(s) URL of the page:
+    /// leaving it out is a compile error, and so is an `engine`, which is
+    /// always `extract` here. `mode` selects what to return:
+    ///  * `"scrape"` (default): the page itself.
+    ///  * `"map"`: the URLs of the website, in `urls`.
+    ///  * `"crawl"`: the page and the pages it links to on the same website,
+    ///    in `pages`, up to `max_pages` and `max_depth`. Each extracted page
+    ///    consumes one search credit.
+    ///
+    /// `timeout` is the Extract API's limit for fetching a page, in
+    /// milliseconds. The client's own limit, in seconds, is the `timeout`
+    /// given to `init`.
+    ///
+    /// A page that cannot be extracted, such as a PDF, fails with
+    /// `error.SerpApiError`. The URL of a page covered by a dedicated engine,
+    /// such as a Google search, returns the results of that engine instead.
+    /// For the Markdown or the HTML alone, call `md` or `html` with
+    /// `.engine = "extract"`.
+    ///
+    /// doc: https://serpapi.com/extract-api
+    ///
+    /// Caller owns the result and must call `deinit` on it.
+    pub fn extract(self: *Client, params: anytype) !std.json.Parsed(std.json.Value) {
+        return self.extractAs(std.json.Value, params);
+    }
+
+    /// Same as `extract` but decodes the payload into `T`, e.g.
+    /// `struct { markdown: []const u8 }`.
+    pub fn extractAs(self: *Client, comptime T: type, params: anytype) !std.json.Parsed(T) {
+        if (!@hasField(@TypeOf(params), "url")) {
+            @compileError("extract needs a `url` parameter, the page to extract");
+        }
+        if (@hasField(@TypeOf(params), "engine")) {
+            @compileError("extract always uses the `extract` engine; `engine` cannot be a parameter");
+        }
+        return self.getJson(T, "/search", params, &extract_engine);
+    }
+
+    /// Sent by `extract`, overriding the constructor's default engine.
+    const extract_engine = [_]Param{.{ .key = "engine", .value = "extract" }};
 
     /// Get locations using the Location API, as a dynamic JSON tree.
     /// For typed decoding see `locationAs`.
@@ -1223,6 +1276,27 @@ test "buildUrl markdown output" {
     defer testing.allocator.free(url);
     try testing.expectEqualStrings(
         "https://serpapi.com/search?q=coffee&output=md",
+        url,
+    );
+}
+
+test "buildUrl extract engine overrides the constructor's" {
+    var client = try Client.init(testing.allocator, .{ .api_key = "secret", .engine = "google", .timeout = 30 });
+    defer client.deinit();
+
+    // the constructor's `timeout` is a client option, but a call's is an
+    // Extract API parameter, in milliseconds
+    const url = try client.buildUrl(testing.allocator, "/search", .{
+        .url = "https://example.com/?a=1&b=2",
+        .mode = "crawl",
+        .max_pages = 2,
+        .include_subdomains = true,
+        .timeout = 5000,
+    }, &Client.extract_engine);
+    defer testing.allocator.free(url);
+    try testing.expectEqualStrings(
+        "https://serpapi.com/search?url=https%3A%2F%2Fexample.com%2F%3Fa%3D1%26b%3D2" ++
+            "&mode=crawl&max_pages=2&include_subdomains=true&timeout=5000&engine=extract&api_key=secret",
         url,
     );
 }

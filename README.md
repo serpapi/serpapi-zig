@@ -7,6 +7,7 @@ Integrate search results and web page content into your AI workflow, RAG, fine-t
 ## Features
   * `persistent` → Keep socket connection open to save on SSL handshake / reconnection (3-4x faster on repeated searches).
   * `md` → Markdown output, token-efficient and ready to feed to LLMs and AI agents. [Search API — Markdown](#search-api--markdown)
+  * `extract` → get the content of any public web page as Markdown, or crawl a website. [Extract API](#extract-api)
   * `uploadImage` → upload a local image, then search it with Google Lens. [Google Lens with File Upload](#google-lens-with-file-upload)
   * zero dependency → only the Zig standard library (`std.http`, `std.json`), nothing else to fetch.
   * cross platform → Linux, macOS, and Windows.
@@ -177,7 +178,7 @@ var results = try client.searchAs(Answer, .{ .q = "coffee" });
 std.debug.print("status: {s}\n", .{results.value.search_metadata.status});
 ```
 
-Also available: `locationAs`, `searchArchiveAs`, `accountAs`,
+Also available: `extractAs`, `locationAs`, `searchArchiveAs`, `accountAs`,
 `uploadImageAs`, and `uploadImageBytesAs`.
 
 ### Search API — raw HTML
@@ -207,6 +208,56 @@ This code prints the search results as Markdown — headings, tables, and
 links, with no HTML markup to strip. :)
 
 doc: [serpapi.com/search-api](https://serpapi.com/search-api)
+
+### Extract API
+
+`extract` returns the content of any public web page: the main content as
+Markdown, along with page information, meta tags, structured data, links and
+images.
+
+```zig
+var page = try client.extract(.{ .url = "https://example.com/" });
+const markdown = page.value.object.get("markdown").?.string;
+```
+
+Set `mode` to list the URLs of a website, or to crawl it. A crawl consumes one
+search credit per extracted page, so it can cost up to `max_pages` credits (10
+by default, 100 at most):
+
+```zig
+// list the URLs of a website, from page links and sitemaps
+var map = try client.extract(.{ .url = "https://books.toscrape.com/", .mode = "map" });
+const urls = map.value.object.get("urls").?.array;
+
+// crawl a website, and extract every page visited
+var crawl = try client.extract(.{
+    .url = "https://books.toscrape.com/",
+    .mode = "crawl",
+    .max_pages = 3,
+    .max_depth = 1,
+});
+const pages = crawl.value.object.get("pages").?.array;
+```
+
+For the Markdown or the HTML alone, as a string, call `md` or `html` with the
+`extract` engine:
+
+```zig
+const markdown = try client.md(.{ .engine = "extract", .url = "https://example.com/" });
+```
+
+`extract` always uses the `extract` engine, whatever the constructor's
+default: a call that passes an `engine`, or leaves out the `url`, does not
+compile. Its `timeout` parameter is the Extract API's limit for fetching a
+page, in milliseconds; the client's own limit, in seconds, is the `timeout`
+given to the constructor.
+
+A page that cannot be extracted, such as a PDF, fails with
+`error.SerpApiError`. The URL of a page covered by a dedicated engine, such as
+a Google search, returns the results of that engine, without a `markdown`
+field.
+
+doc: [serpapi.com/extract-api](https://serpapi.com/extract-api)
 
 ### Location API
 

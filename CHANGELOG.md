@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 (unreleased)
+
+### Features
+
+- Extract API: `extract`, with typed `extractAs`, returns the content of any
+  public web page: the main content as Markdown, along with page information,
+  meta tags, structured data, links and images. `mode` also lists the URLs of
+  a website (`"map"`) or crawls it (`"crawl"`). Both methods always use the
+  `extract` engine, whatever the constructor's default; a call that passes an
+  `engine`, or leaves out the `url`, does not compile
+
 ## 1.2.1 (2026-12-11)
 
 ### Fixes
