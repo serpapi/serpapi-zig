@@ -1,7 +1,9 @@
 //! Benchmark: SerpApi client with and without persistent connection.
 //!
-//! Demonstrates that persistent (keep-alive) connections are ~3-4x quicker
-//! than reconnecting for every request, by timing sequential searches.
+//! Demonstrates that persistent (keep-alive) connections are quicker than
+//! reconnecting for every request, by timing sequential searches: about 4x on
+//! repeated searches, which serpapi.com answers from its cache, less on new
+//! ones.
 //! Results are printed and appended to a CSV file:
 //!   serpapi_zig_<zig_version>_<timestamp>.csv
 //!

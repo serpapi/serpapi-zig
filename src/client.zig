@@ -2,6 +2,7 @@
 //!
 //! Features:
 //!  * search API (JSON, raw HTML, and Markdown)
+//!  * extract API (the content of any public web page)
 //!  * location API
 //!  * account API
 //!  * search archive API
@@ -56,7 +57,7 @@ pub const Param = struct {
 /// Every variant records details retrievable through `Client.errorMessage()`.
 pub const Error = error{
     /// serpapi.com replied with an error payload (`{"error": "..."}`),
-    /// whatever the HTTP status and the requested output format.
+    /// whatever the HTTP status.
     SerpApiError,
     /// HTTP status was not 200 and no error payload was found; the message
     /// holds the raw body, or the status name when the body is empty.
@@ -149,7 +150,8 @@ pub const Client = struct {
     api_key: ?Secret = null,
     /// HTTP request timeout in seconds, 0 to wait forever [default: 120].
     timeout: u32,
-    /// Keep the connection open between requests (3-4x faster). [default: true]
+    /// Keep the connection open between requests: about 4x faster on
+    /// repeated searches. [default: true]
     persistent: bool,
     /// Last failure (owned strings), see `lastError` and `errorMessage`.
     last_error: ?ErrorInfo = null,
@@ -166,10 +168,11 @@ pub const Client = struct {
     ///    Covers the whole request, from connecting to the last body byte;
     ///    an overrun returns `error.Timeout`. 0 disables the limit.
     ///  * `persistent`: keep the socket open to save on SSL handshake /
-    ///    reconnection (3-4x faster) [default: true]
+    ///    reconnection (about 4x faster on repeated searches) [default: true]
     ///
     /// Every other field (`api_key`, `engine`, `gl`, ...) becomes a default
-    /// query parameter applied to every request:
+    /// query parameter applied to every request. A default `output` does not
+    /// change the format a method returns.
     ///
     /// ```zig
     /// var client = try serpapi.Client.init(allocator, .{
@@ -246,7 +249,7 @@ pub const Client = struct {
     /// defer result.deinit();
     /// ```
     pub fn searchAs(self: *Client, comptime T: type, params: anytype) !std.json.Parsed(T) {
-        return self.getJson(T, "/search", params, &.{});
+        return self.getJson(T, "/search", params, self.withOutput("json", &.{}));
     }
 
     /// Perform a search using SerpApi.com and return the raw HTML from the
@@ -276,6 +279,67 @@ pub const Client = struct {
             &.{.{ .key = "output", .value = "md" }};
         return self.getRaw("/search", params, extra);
     }
+
+    /// Extract the content of any public web page using the Extract API, as
+    /// a dynamic JSON tree: the main content as Markdown, along with page
+    /// information, meta tags, structured data, links and images. For typed
+    /// decoding see `extractAs`.
+    ///
+    /// ```zig
+    /// var page = try client.extract(.{ .url = "https://example.com/" });
+    /// defer page.deinit();
+    /// if (page.value.object.get("markdown")) |markdown| {
+    ///     std.debug.print("{s}\n", .{markdown.string});
+    /// }
+    /// ```
+    ///
+    /// The API leaves out empty fields, and does not run JavaScript: a page
+    /// rendered by JavaScript may have no `markdown`.
+    ///
+    /// `params` must include `url`, the absolute http(s) URL of the page:
+    /// leaving it out is a compile error, and so is an `engine`, which is
+    /// always `extract` here. `mode` selects what to return:
+    ///  * `"scrape"` (default): the page itself.
+    ///  * `"map"`: the URLs of the website, in `urls`.
+    ///  * `"crawl"`: the page and the pages it links to on the same website,
+    ///    in `pages`, up to `max_pages` and `max_depth`. Each extracted page
+    ///    consumes one search credit.
+    ///
+    /// `timeout` is the Extract API's limit for fetching a page, in
+    /// milliseconds. The client's own limit, in seconds, is the `timeout`
+    /// given to `init`.
+    ///
+    /// A page that cannot be extracted, such as a PDF, fails with
+    /// `error.SerpApiError`. The URL of a page covered by a dedicated engine,
+    /// such as a Google search, returns the results of that engine instead.
+    ///
+    /// The result is always JSON. For the Markdown or the HTML alone, call
+    /// `md` or `html` with `.engine = "extract"`, but not to detect a page
+    /// that cannot be extracted: they may return the API's error text, or an
+    /// empty page, instead of failing.
+    ///
+    /// doc: https://serpapi.com/extract-api
+    ///
+    /// Caller owns the result and must call `deinit` on it.
+    pub fn extract(self: *Client, params: anytype) !std.json.Parsed(std.json.Value) {
+        return self.extractAs(std.json.Value, params);
+    }
+
+    /// Same as `extract` but decodes the payload into `T`. Give a default to
+    /// the fields the API may leave out, e.g.
+    /// `struct { markdown: ?[]const u8 = null }`.
+    pub fn extractAs(self: *Client, comptime T: type, params: anytype) !std.json.Parsed(T) {
+        if (!@hasField(@TypeOf(params), "url")) {
+            @compileError("extract needs a `url` parameter, the page to extract");
+        }
+        if (@hasField(@TypeOf(params), "engine")) {
+            @compileError("extract always uses the `extract` engine; `engine` cannot be a parameter");
+        }
+        return self.getJson(T, "/search", params, self.withOutput("json", &extract_engine));
+    }
+
+    /// Sent by `extract`, overriding the constructor's default engine.
+    const extract_engine = [_]Param{.{ .key = "engine", .value = "extract" }};
 
     /// Get locations using the Location API, as a dynamic JSON tree.
     /// For typed decoding see `locationAs`.
@@ -309,7 +373,7 @@ pub const Client = struct {
     pub fn searchArchiveAs(self: *Client, comptime T: type, search_id: []const u8) !std.json.Parsed(T) {
         const endpoint = try self.archiveEndpoint(search_id, "json");
         defer self.allocator.free(endpoint);
-        return self.getJson(T, endpoint, .{}, &.{});
+        return self.getJson(T, endpoint, .{}, self.withOutput("json", &.{}));
     }
 
     /// Retrieve a search result from the Search Archive API as raw HTML.
@@ -318,7 +382,7 @@ pub const Client = struct {
     pub fn searchArchiveHtml(self: *Client, search_id: []const u8) ![]u8 {
         const endpoint = try self.archiveEndpoint(search_id, "html");
         defer self.allocator.free(endpoint);
-        return self.getRaw(endpoint, .{}, &.{});
+        return self.getRaw(endpoint, .{}, self.withOutput("html", &.{}));
     }
 
     /// Retrieve a search result from the Search Archive API as Markdown.
@@ -327,7 +391,7 @@ pub const Client = struct {
     pub fn searchArchiveMd(self: *Client, search_id: []const u8) ![]u8 {
         const endpoint = try self.archiveEndpoint(search_id, "md");
         defer self.allocator.free(endpoint);
-        return self.getRaw(endpoint, .{}, &.{});
+        return self.getRaw(endpoint, .{}, self.withOutput("md", &.{}));
     }
 
     /// Get account information using the Account API, as a dynamic JSON
@@ -592,6 +656,16 @@ pub const Client = struct {
             .int, .comptime_int, .float, .comptime_float => try w.print("{d}", .{value}),
             else => @compileError("unsupported parameter type: " ++ @typeName(T)),
         }
+    }
+
+    /// `extra`, plus the `output` a method returns when the constructor's
+    /// default asks for another one. serpapi.com would follow that default,
+    /// even over the extension of an archive path.
+    fn withOutput(self: *const Client, comptime output: []const u8, comptime extra: []const Param) []const Param {
+        const default = self.param("output") orelse return extra;
+        // `json_with_pixel_position` is JSON too
+        if (std.mem.startsWith(u8, default, output)) return extra;
+        return extra ++ [_]Param{.{ .key = "output", .value = output }};
     }
 
     /// Build the Search Archive path `/searches/<id>.<extension>`, percent-encoding
@@ -1225,6 +1299,56 @@ test "buildUrl markdown output" {
         "https://serpapi.com/search?q=coffee&output=md",
         url,
     );
+}
+
+test "buildUrl extract engine overrides the constructor's" {
+    var client = try Client.init(testing.allocator, .{ .api_key = "secret", .engine = "google", .timeout = 30 });
+    defer client.deinit();
+
+    // the constructor's `timeout` is a client option, but a call's is an
+    // Extract API parameter, in milliseconds
+    const url = try client.buildUrl(testing.allocator, "/search", .{
+        .url = "https://example.com/?a=1&b=2",
+        .mode = "crawl",
+        .max_pages = 2,
+        .include_subdomains = true,
+        .timeout = 5000,
+    }, &Client.extract_engine);
+    defer testing.allocator.free(url);
+    try testing.expectEqualStrings(
+        "https://serpapi.com/search?url=https%3A%2F%2Fexample.com%2F%3Fa%3D1%26b%3D2" ++
+            "&mode=crawl&max_pages=2&include_subdomains=true&timeout=5000&engine=extract&api_key=secret",
+        url,
+    );
+}
+
+test "a default output does not change the format a method returns" {
+    const extract = "https://serpapi.com/search?url=x&engine=extract";
+    inline for (.{
+        .{ "md", "json", "https://serpapi.com/searches/1.json?output=json", extract ++ "&output=json" },
+        .{ "md", "html", "https://serpapi.com/searches/1.html?output=html", null },
+        // already the format, or a variant of it: sent as given
+        .{ "md", "md", "https://serpapi.com/searches/1.md?output=md", null },
+        .{ "json_with_pixel_position", "json", "https://serpapi.com/searches/1.json?output=json_with_pixel_position", extract ++ "&output=json_with_pixel_position" },
+    }) |case| {
+        const default, const format, const archive_url, const extract_url = case;
+        var client = try Client.init(testing.allocator, .{ .output = default });
+        defer client.deinit();
+
+        const archive = try client.buildUrl(testing.allocator, "/searches/1." ++ format, .{}, client.withOutput(format, &.{}));
+        defer testing.allocator.free(archive);
+        try testing.expectEqualStrings(archive_url, archive);
+
+        if (@TypeOf(extract_url) == @TypeOf(null)) continue;
+        const url = try client.buildUrl(testing.allocator, "/search", .{ .url = "x" }, client.withOutput(format, &Client.extract_engine));
+        defer testing.allocator.free(url);
+        try testing.expectEqualStrings(extract_url, url);
+    }
+
+    // without a default, nothing is added
+    var client = try Client.init(testing.allocator, .{});
+    defer client.deinit();
+    try testing.expectEqual(@as(usize, 0), client.withOutput("json", &.{}).len);
 }
 
 test "setLastError replaces previous error" {

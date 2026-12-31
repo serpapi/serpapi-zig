@@ -145,7 +145,7 @@ namespace :cross do
     end
   end
 
-  desc 'run the unit tests for every architecture through QEMU (Linux targets)'
+  desc 'run the unit tests for every Linux target through QEMU (Linux hosts only, needs qemu-user)'
   task :test do
     TARGETS.each do |arch, triple|
       next if triple.start_with?('wasm32') # no sockets under wasi
@@ -157,12 +157,6 @@ namespace :cross do
 end
 
 namespace :install do
-  desc 'install QEMU on macOS to run foreign-architecture binaries'
-  task :qemu do
-    sh 'brew install qemu'
-    puts 'QEMU installed. Cross-architecture tests: rake cross:test'
-  end
-
   desc 'install kcov on macOS for code coverage'
   task :kcov do
     sh 'brew install kcov'

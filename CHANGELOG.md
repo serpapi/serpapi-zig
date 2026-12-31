@@ -1,12 +1,27 @@
 # Changelog
 
-## 1.2.1 (2026-12-11)
+## 1.3.0 (2026-12-31)
+
+### Features
+
+- Extract API: `extract`, with typed `extractAs`, returns the content of any
+  public web page: the main content as Markdown, along with page information,
+  meta tags, structured data, links and images. `mode` also lists the URLs of
+  a website (`"map"`) or crawls it (`"crawl"`). Both methods always use the
+  `extract` engine, whatever the constructor's default; a call that passes an
+  `engine`, or leaves out the `url`, does not compile
 
 ### Fixes
 
 - serpapi-zig builds with Zig 0.17. With 1.2.0, every `zig build`
   failed on Zig 0.17.1, including in a project that had just added serpapi
-  with `zig fetch --save`. Zig 0.16 keeps working, and the API is unchanged
+  with `zig fetch --save`. Zig 0.16 keeps working
+- A default `output` set in the constructor no longer changes the format a
+  method returns. With `.output = "md"`, `searchArchiveHtml` returned
+  Markdown, and `search` and `searchArchive` failed with
+  `error.JsonParseError`. An `output` passed to the call is still sent as given
+- The flight tracker demo searches a week two months from now by default; its
+  fixed dates had passed, so it failed
 - CI tests Zig 0.16.0 and 0.17.1 on Linux, macOS and Windows
 
 ### Behavior changes

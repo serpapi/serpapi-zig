@@ -2,15 +2,12 @@
 
 [![serpapi-zig](https://github.com/serpapi/serpapi-zig/actions/workflows/ci.yml/badge.svg)](https://github.com/serpapi/serpapi-zig/actions/workflows/ci.yml)
 
-Integrate search data into your AI workflow, RAG / fine-tuning, or Zig application using this wrapper for [SerpApi](https://serpapi.com).
-
-SerpApi supports Google, Google Maps, Google Shopping, Baidu, Yandex, Yahoo, eBay, App Stores, and [more](https://serpapi.com).
-
-Query a vast range of data at scale, including web search results, flight schedules, stock market data, news headlines, and [more](https://serpapi.com).
+Integrate search results and web page content into your AI workflow, RAG, fine-tuning, or Zig application using this official [SerpApi](https://serpapi.com) Zig SDK. Search Google, Google Maps, Google Shopping, Baidu, Yandex, Yahoo, eBay, App Stores, and more with [200+ Search APIs](https://serpapi.com/search-engine-apis), and get the content of any public web page with the [Extract API](https://serpapi.com/extract-api).
 
 ## Features
-  * `persistent` → Keep socket connection open to save on SSL handshake / reconnection (3-4x faster on repeated searches).
+  * `persistent` → Keep socket connection open to save on SSL handshake / reconnection (about 4x faster on repeated searches).
   * `md` → Markdown output, token-efficient and ready to feed to LLMs and AI agents. [Search API — Markdown](#search-api--markdown)
+  * `extract` → get the content of any public web page as Markdown, or crawl a website. [Extract API](#extract-api)
   * `uploadImage` → upload a local image, then search it with Google Lens. [Google Lens with File Upload](#google-lens-with-file-upload)
   * zero dependency → only the Zig standard library (`std.http`, `std.json`), nothing else to fetch.
   * cross platform → Linux, macOS, and Windows.
@@ -23,7 +20,7 @@ Zig 0.16 or 0.17 is required. CI tests Zig 0.16.0 and 0.17.1.
 Add the dependency to your project:
 
 ```bash
-zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.2.1'
+zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.3.0'
 ```
 
 Then wire the module in your `build.zig`:
@@ -68,7 +65,8 @@ This example runs a search for "coffee" on Google. It returns the results as a
 
 A complete, runnable version of this program lives in
 [oobt/demo.zig](oobt/demo.zig) — it prints the title and link of every
-organic result. Run it against the live API with `zig build oobt`.
+organic result, then uploads a tiny image. Run it against the live API with
+`zig build oobt`.
 
 For a typed-result example against a different engine, see
 [demo/flight_tracker](demo/flight_tracker) — a **standalone** Zig project
@@ -111,16 +109,18 @@ var client = try serpapi.Client.init(allocator, .{
 ```
 
 All fields are optional. Parameters passed to a method call override the
-defaults provided to the constructor. Call `client.deinit()` when the client
-is no longer needed; it closes the connection and frees all resources.
+defaults provided to the constructor. A default `output` does not change the
+format a method returns: `search` still returns JSON, and `md` Markdown. Call
+`client.deinit()` when the client is no longer needed; it closes the connection
+and frees all resources.
 
 The client reports its configuration back:
 
 ```zig
 client.engine()     // ?[]const u8: default engine, "google" here
 client.apiKey()     // ?[]const u8: the API key given to the constructor
-serpapi.version     // the library version, "1.2.1"
-serpapi.user_agent  // "serpapi-zig/1.2.1 zig/0.16.0 (macos; aarch64)"
+serpapi.version     // the library version, "1.3.0"
+serpapi.user_agent  // "serpapi-zig/1.3.0 zig/0.16.0 (macos; aarch64)"
 ```
 
 Every request sends `serpapi.user_agent` as its `User-Agent` header, so
@@ -181,7 +181,7 @@ var results = try client.searchAs(Answer, .{ .q = "coffee" });
 std.debug.print("status: {s}\n", .{results.value.search_metadata.status});
 ```
 
-Also available: `locationAs`, `searchArchiveAs`, `accountAs`,
+Also available: `extractAs`, `locationAs`, `searchArchiveAs`, `accountAs`,
 `uploadImageAs`, and `uploadImageBytesAs`.
 
 ### Search API — raw HTML
@@ -211,6 +211,65 @@ This code prints the search results as Markdown — headings, tables, and
 links, with no HTML markup to strip. :)
 
 doc: [serpapi.com/search-api](https://serpapi.com/search-api)
+
+### Extract API
+
+`extract` returns the content of any public web page: the main content as
+Markdown, along with page information, meta tags, structured data, links and
+images.
+
+```zig
+var page = try client.extract(.{ .url = "https://example.com/" });
+if (page.value.object.get("markdown")) |markdown| {
+    std.debug.print("{s}\n", .{markdown.string});
+}
+```
+
+The API leaves out empty fields, so check for the ones you need. It does not
+run JavaScript either, so a page rendered by JavaScript may have no `markdown`.
+
+Set `mode` to list the URLs of a website, or to crawl it. A crawl consumes one
+search credit per extracted page, so it can cost up to `max_pages` credits (10
+by default, 100 at most):
+
+```zig
+// list the URLs of a website, from page links and sitemaps
+var map = try client.extract(.{ .url = "https://books.toscrape.com/", .mode = "map" });
+const urls = map.value.object.get("urls");
+
+// crawl a website, and extract every page visited
+var crawl = try client.extract(.{
+    .url = "https://books.toscrape.com/",
+    .mode = "crawl",
+    .max_pages = 3,
+    .max_depth = 1,
+});
+const pages = crawl.value.object.get("pages");
+```
+
+`extract` always uses the `extract` engine, whatever the constructor's
+default: a call that passes an `engine`, or leaves out the `url`, does not
+compile. Its `timeout` parameter is the Extract API's limit for fetching a
+page, in milliseconds; the client's own limit, in seconds, is the `timeout`
+given to the constructor.
+
+A page that cannot be extracted, such as a PDF, fails with
+`error.SerpApiError`, and `client.errorMessage()` gives the reason. The URL of
+a page covered by a dedicated engine, such as a Google search, returns the
+results of that engine, without a `markdown` field.
+
+`extract` always returns JSON. For the Markdown or the HTML alone, as a string,
+call `md` or `html` with the `extract` engine:
+
+```zig
+const markdown = try client.md(.{ .engine = "extract", .url = "https://example.com/" });
+```
+
+Use `extract` when you need to know that a page could not be extracted: for some
+of those pages, `md` and `html` do not fail, and return the API's error text or
+an empty page as if it were the content.
+
+doc: [serpapi.com/extract-api](https://serpapi.com/extract-api)
 
 ### Location API
 
@@ -280,9 +339,9 @@ doc: [serpapi.com/image-api](https://serpapi.com/image-api) · [Google Lens imag
 
 ## Error handling
 
-Methods return a Zig error union. When serpapi.com reports a failure — an
-`{"error": "..."}` payload, whatever the HTTP status or output format — the
-call returns `error.SerpApiError` and the backend message is available from
+Methods return a Zig error union. When serpapi.com replies with an
+`{"error": "..."}` payload, whatever the HTTP status, the call returns
+`error.SerpApiError` and the backend message is available from
 `client.errorMessage()`:
 
 ```zig
@@ -294,6 +353,12 @@ const results = client.search(.{}) catch |err| switch (err) {
     else => return err,
 };
 ```
+
+A search with no results is such a reply: "Google hasn't returned any results
+for this query.", with HTTP 200. `client.lastError().?.status` is then `.ok`,
+which tells it apart from a failed request. `md` and `html` do not fail in that
+case: they return the page as it is, and `md` gives the message under an
+`## Error` heading.
 
 Other errors, all with details in `client.errorMessage()`:
 `error.HttpRequestFailed` (non-200 status without an error payload — the
@@ -346,9 +411,11 @@ var results = try client.searchArchive(search_id);
 
 With `persistent = true` (the default), the client keeps the TLS connection
 to serpapi.com open between requests, skipping the TCP + TLS handshake on
-every search after the first. On repeated searches this is 3-4x faster than
-reconnecting (10 sequential searches: ~0.5-1.0s persistent vs ~2.2s not;
-measure it yourself with `zig build bench`):
+every search after the first. On repeated searches, which serpapi.com answers
+from its cache, this is about 4x faster than reconnecting (10 sequential
+searches: ~0.33s persistent vs ~1.45s not). A new search spends most of its
+time on serpapi.com's side, so the gain is smaller there. To measure both, run
+`zig build bench` twice: the second run hits the cache.
 
 ```zig
 for (queries) |query| {
@@ -418,12 +485,12 @@ rake cross:aarch64   # or one at a time
 
 Note that Zig names the 32-bit x86 architecture `x86`, not `i386`.
 
-To *run* those foreign binaries — and the test suite — on a macOS host,
-install QEMU and pass `-fqemu`:
+To *run* the test suite for one of the Linux targets, pass `-fqemu` on a Linux
+host that has QEMU's user-mode emulators. Zig does not use QEMU on macOS:
 
 ```bash
-rake install:qemu    # brew install qemu
-rake cross:test      # zig build test -Dtarget=<triple> -fqemu
+sudo apt-get install qemu-user   # Debian/Ubuntu
+zig build test -Dtarget=riscv64-linux -fqemu
 ```
 
 ## Browser wasm demo
@@ -457,20 +524,19 @@ zig build cov
 open zig-out/coverage/merged/kcov-merged/index.html
 ```
 
-Current state: **98.29% of lines covered** (975 of 992) with `SERPAPI_KEY`
-set, as measured by CI, which publishes the figure to every job summary and
-fails below 90%. Without a key, the tests covering `html`, `md`,
-`searchArchive`, and `account` skip themselves rather than fail, so those
-paths go uncovered and the figure drops accordingly. CI measures on Linux
-arm64 in a Debian trixie container; kcov needs
-`--security-opt seccomp=unconfined` to run inside Docker.
+Current state: **98% of lines covered** with `SERPAPI_KEY` set, as measured by
+CI, which publishes the exact figure to every job summary and fails below 90%.
+Without a key, the tests covering `html`, `md`, `extract`, `searchArchive`, and
+`account` skip themselves rather than fail, so those paths go uncovered and the
+figure drops accordingly. CI measures on Linux arm64 in a Debian trixie
+container; kcov needs `--security-opt seccomp=unconfined` to run inside Docker.
 
-The lines that remain uncovered either way are `errdefer` branches that only
-execute if the operating system refuses an allocation midway through a
-request.
+The lines that remain uncovered either way are error paths and fallbacks that
+a normal run does not reach, such as a connection dropped midway through a
+response, or an allocation the operating system refuses.
 
 One caveat specific to Zig: a coverage run over the unit tests alone reports
-a flattering ~97% while actually exercising far less, because Zig never
+a flattering ~96% while actually exercising far less, because Zig never
 generates code for a generic (`anytype`) function that no test instantiates
 — so every HTTP method disappears from the denominator instead of counting
 as uncovered. `zig build cov` therefore measures the unit and integration
@@ -480,8 +546,10 @@ binaries and merges the two reports.
 
 Full details in [CHANGELOG.md](CHANGELOG.md).
 
-- [2026-12-11] 1.2.1 Zig 0.17 support
-  - Builds with Zig 0.17 as well as Zig 0.16; 1.2.0 failed to build on Zig 0.17.1. No API change
+- [2026-12-31] 1.3.0 Extract API and Zig 0.17 support
+  - Added `extract()` (and typed `extractAs()`) for the [Extract API](https://serpapi.com/extract-api): the content of any public web page as Markdown, the URLs of a website, or a crawl
+  - Builds with Zig 0.17 as well as Zig 0.16; 1.2.0 failed to build on Zig 0.17.1
+  - Fixed a default `output` set in the constructor, which made `searchArchiveHtml()` return another format and the JSON methods fail
   - CI tests Zig 0.16.0 and 0.17.1 on Linux, macOS and Windows
   - **Behavior change:** on Windows, Zig 0.17 reports a refused connection as `error.ConnectionRefused`; Zig 0.16 still reports `error.Unexpected`
 - [2026-12-09] 1.2.0 Image API, error details, User-Agent usage reporting and a safer client dump

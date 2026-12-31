@@ -4,12 +4,13 @@
 //! from Austin (AUS) to Paris (CDG) and prints the best itineraries: price,
 //! airline, duration, and stops. Usage:
 //!
-//!   SERPAPI_KEY=secret_api_key zig build flight_tracker
+//!   SERPAPI_KEY=secret_api_key zig build run
 //!
-//! Override the route and dates with environment variables:
+//! The dates default to a week, two months from now. Override them and the
+//! route with environment variables:
 //!
-//!   DEPARTURE_ID=AUS ARRIVAL_ID=CDG OUTBOUND_DATE=2026-10-15 RETURN_DATE=2026-10-22 \
-//!     SERPAPI_KEY=secret_api_key zig build flight_tracker
+//!   DEPARTURE_ID=AUS ARRIVAL_ID=CDG OUTBOUND_DATE=YYYY-MM-DD RETURN_DATE=YYYY-MM-DD \
+//!     SERPAPI_KEY=secret_api_key zig build run
 
 const std = @import("std");
 const serpapi = @import("serpapi");
@@ -49,6 +50,17 @@ const Layover = struct {
     duration: i64 = 0,
 };
 
+/// The date `days` from now, as YYYY-MM-DD (UTC).
+fn dateFromNow(io: std.Io, days: u47, buffer: *[10]u8) []const u8 {
+    const now: u64 = @intCast(@divTrunc(std.Io.Clock.now(.real, io).nanoseconds, std.time.ns_per_s));
+    const today = (std.time.epoch.EpochSeconds{ .secs = now }).getEpochDay();
+    const year_day = (std.time.epoch.EpochDay{ .day = today.day + days }).calculateYearDay();
+    const month_day = year_day.calculateMonthDay();
+    return std.fmt.bufPrint(buffer, "{d:0>4}-{d:0>2}-{d:0>2}", .{
+        year_day.year, month_day.month.numeric(), month_day.day_index + 1,
+    }) catch unreachable;
+}
+
 pub fn main(init: std.process.Init) !void {
     const allocator = init.gpa;
     const env = init.environ_map;
@@ -60,8 +72,10 @@ pub fn main(init: std.process.Init) !void {
 
     const departure_id = env.get("DEPARTURE_ID") orelse "AUS";
     const arrival_id = env.get("ARRIVAL_ID") orelse "CDG";
-    const outbound_date = env.get("OUTBOUND_DATE") orelse "2026-10-15";
-    const return_date = env.get("RETURN_DATE") orelse "2026-10-22";
+    // Google Flights rejects dates in the past: default to a week, two months from now
+    var date_buffers: [2][10]u8 = undefined;
+    const outbound_date = env.get("OUTBOUND_DATE") orelse dateFromNow(init.io, 60, &date_buffers[0]);
+    const return_date = env.get("RETURN_DATE") orelse dateFromNow(init.io, 67, &date_buffers[1]);
 
     var client = try serpapi.Client.init(allocator, .{
         .api_key = key,

@@ -13,11 +13,12 @@ export SERPAPI_KEY=<secret_serpapi_key>
 zig build run
 ```
 
-Override the route or dates with environment variables:
+The dates default to a week, two months from now. Override them or the route
+with environment variables:
 
 ```bash
 DEPARTURE_ID=AUS ARRIVAL_ID=CDG \
-OUTBOUND_DATE=2026-10-15 RETURN_DATE=2026-10-22 \
+OUTBOUND_DATE=<YYYY-MM-DD> RETURN_DATE=<YYYY-MM-DD> \
 SERPAPI_KEY=<secret_serpapi_key> zig build run
 ```
 
@@ -29,7 +30,7 @@ pieces every user project needs:
 1. A `serpapi` entry under `.dependencies` in `build.zig.zon`. This demo
    points it at the parent directory with `.path = "../.."` since it lives
    inside the serpapi-zig repo itself — an external project instead runs
-   `zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.2.1'`,
+   `zig fetch --save 'git+https://github.com/serpapi/serpapi-zig#v1.3.0'`,
    which writes a `url` + `hash` pair there. See the main
    [README's "Installation" section](../../README.md#installation).
 2. `b.dependency("serpapi", .{...}).module("serpapi")` in `build.zig`,

@@ -2,6 +2,7 @@
 //!
 //! These mirror the serpapi-ruby spec suite:
 //!  * search API (JSON + HTML decoders, dynamic and typed)
+//!  * extract API (one page, a website's URLs, a crawl, a page it rejects)
 //!  * location API (persistent and non-persistent connections)
 //!  * account API
 //!  * search archive API
@@ -85,6 +86,81 @@ test "md returns markdown page" {
 
     try testing.expect(page.len > 0);
     try testing.expect(std.ascii.findIgnoreCase(page, "<html") == null);
+}
+
+test "extract returns the content of a web page" {
+    const key = apiKey(testing.allocator) orelse return error.SkipZigTest;
+    defer testing.allocator.free(key);
+
+    // extract uses its own engine, whatever the constructor's default
+    var client = try serpapi.Client.init(testing.allocator, .{ .api_key = key, .engine = "google" });
+    defer client.deinit();
+
+    var page = try client.extract(.{ .url = "https://example.com/" });
+    defer page.deinit();
+
+    const root = page.value.object;
+    try testing.expectEqualStrings("extract", root.get("search_parameters").?.object.get("engine").?.string);
+    try testing.expectEqualStrings("Example Domain", root.get("page_information").?.object.get("title").?.string);
+    try testing.expect(std.mem.indexOf(u8, root.get("markdown").?.string, "# Example Domain") != null);
+}
+
+test "extractAs maps and crawls a website into typed structs" {
+    const key = apiKey(testing.allocator) orelse return error.SkipZigTest;
+    defer testing.allocator.free(key);
+
+    var client = try serpapi.Client.init(testing.allocator, .{ .api_key = key });
+    defer client.deinit();
+
+    const Map = struct { urls: []const struct { url: []const u8 } };
+    var map = try client.extractAs(Map, .{ .url = "https://books.toscrape.com/", .mode = "map" });
+    defer map.deinit();
+    try testing.expect(map.value.urls.len > 1);
+    try testing.expect(std.mem.startsWith(u8, map.value.urls[0].url, "https://books.toscrape.com/"));
+
+    const Crawl = struct { pages: []const struct { url: []const u8, markdown: ?[]const u8 = null } };
+    var crawl = try client.extractAs(Crawl, .{
+        .url = "https://books.toscrape.com/",
+        .mode = "crawl",
+        .max_pages = 2,
+        .max_depth = 1,
+    });
+    defer crawl.deinit();
+    try testing.expect(crawl.value.pages.len > 0 and crawl.value.pages.len <= 2);
+    try testing.expect(crawl.value.pages[0].markdown.?.len > 0);
+}
+
+test "md and html return an extracted page as text" {
+    const key = apiKey(testing.allocator) orelse return error.SkipZigTest;
+    defer testing.allocator.free(key);
+
+    var client = try serpapi.Client.init(testing.allocator, .{ .api_key = key });
+    defer client.deinit();
+
+    const markdown = try client.md(.{ .engine = "extract", .url = "https://example.com/" });
+    defer testing.allocator.free(markdown);
+    try testing.expect(std.mem.indexOf(u8, markdown, "# Example Domain") != null);
+
+    const page = try client.html(.{ .engine = "extract", .url = "https://example.com/" });
+    defer testing.allocator.free(page);
+    try testing.expect(std.ascii.findIgnoreCase(page, "<html") != null);
+}
+
+test "extract reports a page it cannot extract" {
+    const key = apiKey(testing.allocator) orelse return error.SkipZigTest;
+    defer testing.allocator.free(key);
+
+    var client = try serpapi.Client.init(testing.allocator, .{ .api_key = key });
+    defer client.deinit();
+
+    // the Extract API only processes HTML pages
+    const pdf = "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf";
+    try testing.expectError(serpapi.Error.SerpApiError, client.extract(.{ .url = pdf }));
+    const info = client.lastError().?;
+    try testing.expect(info.message.len > 0);
+    try testing.expect(info.search_id != null);
+    try testing.expect(std.mem.indexOf(u8, info.url.?, "engine=extract") != null);
+    try testing.expect(std.mem.indexOf(u8, info.url.?, key) == null);
 }
 
 test "location API returns Austin locations" {
@@ -184,6 +260,34 @@ test "search archive returns a past search as html, markdown, and typed results"
     defer testing.allocator.free(markdown);
     try testing.expect(markdown.len > 0);
     try testing.expect(std.ascii.findIgnoreCase(markdown, "<html") == null);
+}
+
+test "a default output does not change the format a method returns" {
+    const key = apiKey(testing.allocator) orelse return error.SkipZigTest;
+    defer testing.allocator.free(key);
+
+    var client = try serpapi.Client.init(testing.allocator, .{ .api_key = key, .engine = "google", .output = "md" });
+    defer client.deinit();
+
+    var original = try client.search(.{ .q = "coffee" });
+    defer original.deinit();
+    const search_id = original.value.object.get("search_metadata").?.object.get("id").?.string;
+
+    var archived = try client.searchArchive(search_id);
+    defer archived.deinit();
+    try testing.expect(archived.value.object.get("organic_results") != null);
+
+    const page = try client.searchArchiveHtml(search_id);
+    defer testing.allocator.free(page);
+    try testing.expect(std.ascii.findIgnoreCase(page, "<html") != null);
+
+    const markdown = try client.searchArchiveMd(search_id);
+    defer testing.allocator.free(markdown);
+    try testing.expect(std.ascii.findIgnoreCase(markdown, "<html") == null);
+
+    var extracted = try client.extract(.{ .url = "https://example.com/" });
+    defer extracted.deinit();
+    try testing.expect(extracted.value.object.get("markdown") != null);
 }
 
 test "locationAs decodes locations into typed structs" {
