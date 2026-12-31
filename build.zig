@@ -31,7 +31,7 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run unit tests");
     test_step.dependOn(&run_mod_tests.step);
 
-    // Integration tests (hit serpapi.com, require SERPAPI_KEY): zig build itest
+    // Integration tests (hit serpapi.com, require SERPAPI_API_KEY): zig build itest
     const itest_mod = b.createModule(.{
         .root_source_file = b.path("test/integration.zig"),
         .target = target,
@@ -40,7 +40,7 @@ pub fn build(b: *std.Build) void {
     });
     const itests = b.addTest(.{ .name = "integration-tests", .root_module = itest_mod });
     const run_itests = b.addRunArtifact(itests);
-    const itest_step = b.step("itest", "Run integration tests against serpapi.com (needs SERPAPI_KEY)");
+    const itest_step = b.step("itest", "Run integration tests against serpapi.com (needs SERPAPI_API_KEY)");
     itest_step.dependOn(&run_itests.step);
 
     // Out-of-box testing demo: zig build oobt
@@ -55,7 +55,7 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(demo);
     const run_demo = b.addRunArtifact(demo);
-    const oobt_step = b.step("oobt", "Run out-of-box testing demo (needs SERPAPI_KEY)");
+    const oobt_step = b.step("oobt", "Run out-of-box testing demo (needs SERPAPI_API_KEY)");
     oobt_step.dependOn(&run_demo.step);
 
     // Benchmark persistent vs non-persistent connections: zig build bench
@@ -69,7 +69,7 @@ pub fn build(b: *std.Build) void {
         }),
     });
     const run_bench = b.addRunArtifact(bench);
-    const bench_step = b.step("bench", "Benchmark persistent vs non-persistent connections (needs SERPAPI_KEY)");
+    const bench_step = b.step("bench", "Benchmark persistent vs non-persistent connections (needs SERPAPI_API_KEY)");
     bench_step.dependOn(&run_bench.step);
 
     // Code coverage: zig build cov (requires kcov)
@@ -77,7 +77,7 @@ pub fn build(b: *std.Build) void {
     // Zig omits generic (`anytype`) functions that a test binary never
     // instantiates, so a unit-test-only report flatters itself by shrinking
     // the denominator. Both suites are measured and merged to cover the
-    // HTTP paths; export SERPAPI_KEY for the full picture.
+    // HTTP paths; export SERPAPI_API_KEY for the full picture.
     const cov_dir: std.Build.LazyPath = if (zig_0_17)
         b.graph.path(.install_prefix, "coverage")
     else
@@ -119,7 +119,7 @@ pub fn build(b: *std.Build) void {
     cov_merge.step.dependOn(&cov_unit.step);
     cov_merge.step.dependOn(&cov_itest.step);
 
-    const cov_step = b.step("cov", "Measure code coverage with kcov (needs kcov; SERPAPI_KEY for full coverage)");
+    const cov_step = b.step("cov", "Measure code coverage with kcov (needs kcov; SERPAPI_API_KEY for full coverage)");
     cov_step.dependOn(&cov_merge.step);
 
     // Lint: zig build lint (checks formatting, demos included)

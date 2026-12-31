@@ -10,15 +10,15 @@
 //!  * error reporting on invalid input (message, HTTP status, key-free URL)
 //!  * usage reporting (User-Agent header, caller-provided `source`)
 //!
-//! Tests that need an API key read the SERPAPI_KEY environment variable
-//! and are skipped otherwise (e.g. `SERPAPI_KEY=secret zig build itest`).
+//! Tests that need an API key read the SERPAPI_API_KEY environment variable
+//! and are skipped otherwise (e.g. `SERPAPI_API_KEY=secret zig build itest`).
 
 const std = @import("std");
 const serpapi = @import("serpapi");
 const testing = std.testing;
 
 fn apiKey(allocator: std.mem.Allocator) ?[]u8 {
-    return std.testing.environ.getAlloc(allocator, "SERPAPI_KEY") catch null;
+    return std.testing.environ.getAlloc(allocator, "SERPAPI_API_KEY") catch null;
 }
 
 test "search returns coffee results from google" {

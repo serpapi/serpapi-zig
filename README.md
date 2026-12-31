@@ -35,6 +35,14 @@ exe.root_module.addImport("serpapi", serpapi.module("serpapi"));
 
 ## Simple Usage
 
+[Create a free SerpApi account](https://serpapi.com/users/sign_up?plan=free) to
+get your API key, then store it in an environment variable. Never hardcode the
+key in source code:
+
+```bash
+export SERPAPI_API_KEY=<secret_serpapi_key>
+```
+
 Query parameters are plain anonymous structs — field names are parameter
 names; values may be strings, integers, floats, or booleans.
 
@@ -43,7 +51,7 @@ const std = @import("std");
 const serpapi = @import("serpapi");
 
 pub fn main(init: std.process.Init) !void {
-    const api_key = init.environ_map.get("SERPAPI_KEY") orelse
+    const api_key = init.environ_map.get("SERPAPI_API_KEY") orelse
         return error.MissingSerpApiKey;
 
     var client = try serpapi.Client.init(init.gpa, .{
@@ -77,15 +85,8 @@ downstream project's build:
 
 ```bash
 cd demo/flight_tracker
-SERPAPI_KEY=<secret_serpapi_key> zig build run
+SERPAPI_API_KEY=<secret_serpapi_key> zig build run
 ```
-
-The SerpApi key can be obtained from [serpapi.com/signup](https://serpapi.com/users/sign_up?plan=free).
-
-Environment variables are a secure, safe, and easy way to manage secrets:
-set `export SERPAPI_KEY=<secret_serpapi_key>` in your shell, and the example
-above reads it with `init.environ_map.get("SERPAPI_KEY")` — never hardcode
-the key in source code.
 
 As everywhere in Zig, the caller owns returned resources: results from JSON
 APIs are released with `deinit()`, raw HTML and Markdown slices with
@@ -100,7 +101,7 @@ becomes a default query parameter applied to every request:
 
 ```zig
 var client = try serpapi.Client.init(allocator, .{
-    .api_key = api_key,  // read from the SERPAPI_KEY environment variable
+    .api_key = api_key,  // read from the SERPAPI_API_KEY environment variable
     .engine = "google",  // default search engine
     .gl = "us",          // any other field: default query parameter
     .timeout = 30,       // HTTP timeout in seconds [default: 120]
@@ -207,10 +208,10 @@ pipelines, where raw HTML would waste most of the context window.
 const page = try client.md(.{ .q = "coffee" });
 ```
 
-This code prints the search results as Markdown — headings, tables, and
-links, with no HTML markup to strip. :)
+`page` holds the search results as headings, tables, and links, with no HTML
+markup to strip.
 
-doc: [serpapi.com/search-api](https://serpapi.com/search-api)
+doc: [serpapi.com/markdown-output](https://serpapi.com/markdown-output)
 
 ### Extract API
 
@@ -282,7 +283,7 @@ doc: [serpapi.com/locations-api](https://serpapi.com/locations-api)
 ### Search Archive API
 
 Retrieve a past search by id — the id comes from
-`results.value.object.get("search_metadata").?.object.get("id")`.
+`results.value.object.get("search_metadata").?.object.get("id").?.string`.
 
 ```zig
 var archived = try client.searchArchive(search_id);
@@ -394,9 +395,9 @@ var archived = client.searchArchive(search_id) catch |err| {
 A `Client` is not thread-safe — `errorMessage()` and `lastError()` report the
 last failure seen by that instance — so use one client per thread.
 
-## Search asynchronous
+## Asynchronous search
 
-Pass `async = true` to submit a search without blocking on the result, then
+Pass `.async = true` to submit a search without blocking on the result, then
 fetch it later from the Search Archive API:
 
 ```zig
@@ -429,10 +430,10 @@ for (queries) |query| {
 
 ```bash
 zig build test    # run unit tests (no network)
-zig build itest   # run integration tests against serpapi.com (needs SERPAPI_KEY)
-zig build oobt    # out-of-box testing: build + run the demo app (needs SERPAPI_KEY)
-zig build bench   # benchmark persistent vs non-persistent connections (needs SERPAPI_KEY)
-zig build cov     # measure code coverage (needs kcov + SERPAPI_KEY)
+zig build itest   # run integration tests against serpapi.com (needs SERPAPI_API_KEY)
+zig build oobt    # out-of-box testing: build + run the demo app (needs SERPAPI_API_KEY)
+zig build bench   # benchmark persistent vs non-persistent connections (needs SERPAPI_API_KEY)
+zig build cov     # measure code coverage (needs kcov + SERPAPI_API_KEY)
 zig build lint    # check formatting (zig fmt --check), demos included
 zig build doc     # generate API documentation under zig-out/docs
 ```
@@ -503,7 +504,7 @@ through this repo's `build.zig`) and doubles as a worked example of wiring
 
 ```bash
 cd demo/wasm
-export SERPAPI_KEY=<secret_serpapi_key>
+export SERPAPI_API_KEY=<secret_serpapi_key>
 zig build serve
 # open http://127.0.0.1:8080
 ```
@@ -518,13 +519,13 @@ Coverage is measured with [kcov](https://github.com/SimonKagstrom/kcov), which
 Zig binaries support out of the box — no instrumentation flags required.
 
 ```bash
-brew install kcov            # macOS; on Debian/Ubuntu: sudo apt-get install kcov
-export SERPAPI_KEY=<secret_serpapi_key>
+brew install kcov            # macOS; on Debian/Ubuntu: sudo apt-get install kcov (not in Ubuntu 24.04)
+export SERPAPI_API_KEY=<secret_serpapi_key>
 zig build cov
 open zig-out/coverage/merged/kcov-merged/index.html
 ```
 
-Current state: **98% of lines covered** with `SERPAPI_KEY` set, as measured by
+Current state: **98% of lines covered** with `SERPAPI_API_KEY` set, as measured by
 CI, which publishes the exact figure to every job summary and fails below 90%.
 Without a key, the tests covering `html`, `md`, `extract`, `searchArchive`, and
 `account` skip themselves rather than fail, so those paths go uncovered and the

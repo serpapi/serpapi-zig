@@ -15,7 +15,7 @@ and what would have to change.
 
 ```bash
 cd demo/wasm
-export SERPAPI_KEY=<secret_serpapi_key>
+export SERPAPI_API_KEY=<secret_serpapi_key>
 zig build serve
 # open http://127.0.0.1:8080
 ```
@@ -52,7 +52,7 @@ browser                                    server (serve.zig)
 │   │ 1. write query to wasm  │            │                            │
 │   ▼                         │            │ GET /api/search            │
 │ serpapi_wasm.wasm           │            │   │ serpapi.Client.search()│
-│   buildSearchPath() ────────┼─ 2. fetch ─┼──▶│ + SERPAPI_KEY          │
+│   buildSearchPath() ────────┼─ 2. fetch ─┼──▶│ + SERPAPI_API_KEY      │
 │                             │            │   ▼                        │
 │   summarize()   ◀───────────┼─ 3. JSON ──┼─── serpapi.com             │
 │   │                         │            └────────────────────────────┘
@@ -66,7 +66,7 @@ browser                                    server (serve.zig)
 | [serve.zig](serve.zig) | native | serves the static files; proxies `/api/search` to serpapi.com via `serpapi.Client`, holding the API key |
 | [index.html](index.html) | — | passes strings across the JS/wasm boundary and calls `fetch()` |
 
-The API key is read from `SERPAPI_KEY` by the server process and is never
+The API key is read from `SERPAPI_API_KEY` by the server process and is never
 sent to the browser. `/api/search` is same-origin, so no CORS headers are
 needed from anyone.
 
@@ -94,7 +94,7 @@ from the parent repo's `build.zig`:
 
 ```bash
 zig build wasm    # build only, into zig-out/web/
-zig build serve   # build, then serve at http://127.0.0.1:8080 (needs SERPAPI_KEY)
+zig build serve   # build, then serve at http://127.0.0.1:8080 (needs SERPAPI_API_KEY)
 zig build test    # this module's unit tests
 ```
 

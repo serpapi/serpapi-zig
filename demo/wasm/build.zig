@@ -87,7 +87,7 @@ pub fn build(b: *std.Build) void {
     });
     const run_serve = b.addRunArtifact(serve_exe);
     run_serve.step.dependOn(wasm_step);
-    const serve_step = b.step("serve", "Serve the browser wasm demo at http://127.0.0.1:8080 (needs SERPAPI_KEY)");
+    const serve_step = b.step("serve", "Serve the browser wasm demo at http://127.0.0.1:8080 (needs SERPAPI_API_KEY)");
     serve_step.dependOn(&run_serve.step);
 
     b.default_step.dependOn(wasm_step);

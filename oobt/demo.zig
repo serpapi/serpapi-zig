@@ -3,7 +3,7 @@
 //! Runs a real Google search through serpapi.com and prints the top
 //! organic results, then uploads a tiny image with the Image API. Usage:
 //!
-//!   SERPAPI_KEY=secret_api_key zig build oobt
+//!   SERPAPI_API_KEY=secret_api_key zig build oobt
 
 const std = @import("std");
 const serpapi = @import("serpapi");
@@ -11,8 +11,8 @@ const serpapi = @import("serpapi");
 pub fn main(init: std.process.Init) !void {
     const allocator = init.gpa;
 
-    const key = init.environ_map.get("SERPAPI_KEY") orelse {
-        std.debug.print("SERPAPI_KEY environment variable is required\n", .{});
+    const key = init.environ_map.get("SERPAPI_API_KEY") orelse {
+        std.debug.print("SERPAPI_API_KEY environment variable is required\n", .{});
         std.process.exit(1);
     };
 

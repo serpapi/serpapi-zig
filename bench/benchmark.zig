@@ -8,7 +8,7 @@
 //!   serpapi_zig_<zig_version>_<timestamp>.csv
 //!
 //! Usage:
-//!   SERPAPI_KEY=secret_api_key zig build bench
+//!   SERPAPI_API_KEY=secret_api_key zig build bench
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -20,8 +20,8 @@ const n = 10;
 pub fn main(init: std.process.Init) !void {
     const allocator = init.gpa;
 
-    const key = init.environ_map.get("SERPAPI_KEY") orelse {
-        std.debug.print("SERPAPI_KEY environment variable is required\n", .{});
+    const key = init.environ_map.get("SERPAPI_API_KEY") orelse {
+        std.debug.print("SERPAPI_API_KEY environment variable is required\n", .{});
         std.process.exit(1);
     };
 

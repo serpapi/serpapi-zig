@@ -28,6 +28,9 @@
 
 - On Windows, Zig 0.17 reports a refused connection as
   `error.ConnectionRefused`; Zig 0.16 still reports `error.Unexpected`
+- The README examples, demos, tests and `rake` tasks read the API key from
+  `SERPAPI_API_KEY`, the name serpapi-ruby 2.0.0 uses, instead of
+  `SERPAPI_KEY`. The library reads neither: your program passes `api_key`
 
 ## 1.2.0 (2026-12-09)
 

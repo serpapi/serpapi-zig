@@ -9,7 +9,7 @@ itineraries: price, total duration, stops, and each flight segment.
 
 ```bash
 cd demo/flight_tracker
-export SERPAPI_KEY=<secret_serpapi_key>
+export SERPAPI_API_KEY=<secret_serpapi_key>
 zig build run
 ```
 
@@ -19,7 +19,7 @@ with environment variables:
 ```bash
 DEPARTURE_ID=AUS ARRIVAL_ID=CDG \
 OUTBOUND_DATE=<YYYY-MM-DD> RETURN_DATE=<YYYY-MM-DD> \
-SERPAPI_KEY=<secret_serpapi_key> zig build run
+SERPAPI_API_KEY=<secret_serpapi_key> zig build run
 ```
 
 ## Integrating the library
