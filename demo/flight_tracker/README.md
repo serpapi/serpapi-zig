@@ -13,11 +13,12 @@ export SERPAPI_KEY=<secret_serpapi_key>
 zig build run
 ```
 
-Override the route or dates with environment variables:
+The dates default to a week, two months from now. Override them or the route
+with environment variables:
 
 ```bash
 DEPARTURE_ID=AUS ARRIVAL_ID=CDG \
-OUTBOUND_DATE=2026-10-15 RETURN_DATE=2026-10-22 \
+OUTBOUND_DATE=<YYYY-MM-DD> RETURN_DATE=<YYYY-MM-DD> \
 SERPAPI_KEY=<secret_serpapi_key> zig build run
 ```
 
