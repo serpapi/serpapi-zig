@@ -35,6 +35,14 @@ exe.root_module.addImport("serpapi", serpapi.module("serpapi"));
 
 ## Simple Usage
 
+[Create a free SerpApi account](https://serpapi.com/users/sign_up?plan=free) to
+get your API key, then store it in an environment variable. Never hardcode the
+key in source code:
+
+```bash
+export SERPAPI_KEY=<secret_serpapi_key>
+```
+
 Query parameters are plain anonymous structs — field names are parameter
 names; values may be strings, integers, floats, or booleans.
 
@@ -79,13 +87,6 @@ downstream project's build:
 cd demo/flight_tracker
 SERPAPI_KEY=<secret_serpapi_key> zig build run
 ```
-
-The SerpApi key can be obtained from [serpapi.com/signup](https://serpapi.com/users/sign_up?plan=free).
-
-Environment variables are a secure, safe, and easy way to manage secrets:
-set `export SERPAPI_KEY=<secret_serpapi_key>` in your shell, and the example
-above reads it with `init.environ_map.get("SERPAPI_KEY")` — never hardcode
-the key in source code.
 
 As everywhere in Zig, the caller owns returned resources: results from JSON
 APIs are released with `deinit()`, raw HTML and Markdown slices with
@@ -207,10 +208,10 @@ pipelines, where raw HTML would waste most of the context window.
 const page = try client.md(.{ .q = "coffee" });
 ```
 
-This code prints the search results as Markdown — headings, tables, and
-links, with no HTML markup to strip. :)
+`page` holds the search results as headings, tables, and links, with no HTML
+markup to strip.
 
-doc: [serpapi.com/search-api](https://serpapi.com/search-api)
+doc: [serpapi.com/markdown-output](https://serpapi.com/markdown-output)
 
 ### Extract API
 
@@ -282,7 +283,7 @@ doc: [serpapi.com/locations-api](https://serpapi.com/locations-api)
 ### Search Archive API
 
 Retrieve a past search by id — the id comes from
-`results.value.object.get("search_metadata").?.object.get("id")`.
+`results.value.object.get("search_metadata").?.object.get("id").?.string`.
 
 ```zig
 var archived = try client.searchArchive(search_id);
@@ -394,9 +395,9 @@ var archived = client.searchArchive(search_id) catch |err| {
 A `Client` is not thread-safe — `errorMessage()` and `lastError()` report the
 last failure seen by that instance — so use one client per thread.
 
-## Search asynchronous
+## Asynchronous search
 
-Pass `async = true` to submit a search without blocking on the result, then
+Pass `.async = true` to submit a search without blocking on the result, then
 fetch it later from the Search Archive API:
 
 ```zig
@@ -518,7 +519,7 @@ Coverage is measured with [kcov](https://github.com/SimonKagstrom/kcov), which
 Zig binaries support out of the box — no instrumentation flags required.
 
 ```bash
-brew install kcov            # macOS; on Debian/Ubuntu: sudo apt-get install kcov
+brew install kcov            # macOS; on Debian/Ubuntu: sudo apt-get install kcov (not in Ubuntu 24.04)
 export SERPAPI_KEY=<secret_serpapi_key>
 zig build cov
 open zig-out/coverage/merged/kcov-merged/index.html
