@@ -11,13 +11,17 @@
   `extract` engine, whatever the constructor's default; a call that passes an
   `engine`, or leaves out the `url`, does not compile
 
-## 1.2.1 (2026-12-11)
-
 ### Fixes
 
 - serpapi-zig builds with Zig 0.17. With 1.2.0, every `zig build`
   failed on Zig 0.17.1, including in a project that had just added serpapi
-  with `zig fetch --save`. Zig 0.16 keeps working, and the API is unchanged
+  with `zig fetch --save`. Zig 0.16 keeps working
+- A default `output` set in the constructor no longer changes the format a
+  method returns. With `.output = "md"`, `searchArchiveHtml` returned
+  Markdown, and `search` and `searchArchive` failed with
+  `error.JsonParseError`. An `output` passed to the call is still sent as given
+- The flight tracker demo searches a week two months from now by default; its
+  fixed dates had passed, so it failed
 - CI tests Zig 0.16.0 and 0.17.1 on Linux, macOS and Windows
 
 ### Behavior changes
