@@ -217,8 +217,13 @@ images.
 
 ```zig
 var page = try client.extract(.{ .url = "https://example.com/" });
-const markdown = page.value.object.get("markdown").?.string;
+if (page.value.object.get("markdown")) |markdown| {
+    std.debug.print("{s}\n", .{markdown.string});
+}
 ```
+
+The API leaves out empty fields, so check for the ones you need. It does not
+run JavaScript either, so a page rendered by JavaScript may have no `markdown`.
 
 Set `mode` to list the URLs of a website, or to crawl it. A crawl consumes one
 search credit per extracted page, so it can cost up to `max_pages` credits (10
@@ -227,7 +232,7 @@ by default, 100 at most):
 ```zig
 // list the URLs of a website, from page links and sitemaps
 var map = try client.extract(.{ .url = "https://books.toscrape.com/", .mode = "map" });
-const urls = map.value.object.get("urls").?.array;
+const urls = map.value.object.get("urls");
 
 // crawl a website, and extract every page visited
 var crawl = try client.extract(.{
@@ -236,14 +241,7 @@ var crawl = try client.extract(.{
     .max_pages = 3,
     .max_depth = 1,
 });
-const pages = crawl.value.object.get("pages").?.array;
-```
-
-For the Markdown or the HTML alone, as a string, call `md` or `html` with the
-`extract` engine:
-
-```zig
-const markdown = try client.md(.{ .engine = "extract", .url = "https://example.com/" });
+const pages = crawl.value.object.get("pages");
 ```
 
 `extract` always uses the `extract` engine, whatever the constructor's
@@ -253,9 +251,20 @@ page, in milliseconds; the client's own limit, in seconds, is the `timeout`
 given to the constructor.
 
 A page that cannot be extracted, such as a PDF, fails with
-`error.SerpApiError`. The URL of a page covered by a dedicated engine, such as
-a Google search, returns the results of that engine, without a `markdown`
-field.
+`error.SerpApiError`, and `client.errorMessage()` gives the reason. The URL of
+a page covered by a dedicated engine, such as a Google search, returns the
+results of that engine, without a `markdown` field.
+
+`extract` always returns JSON. For the Markdown or the HTML alone, as a string,
+call `md` or `html` with the `extract` engine:
+
+```zig
+const markdown = try client.md(.{ .engine = "extract", .url = "https://example.com/" });
+```
+
+Use `extract` when you need to know that a page could not be extracted: for some
+of those pages, `md` and `html` do not fail, and return the API's error text or
+an empty page as if it were the content.
 
 doc: [serpapi.com/extract-api](https://serpapi.com/extract-api)
 
@@ -507,8 +516,8 @@ open zig-out/coverage/merged/kcov-merged/index.html
 Current state: **98.29% of lines covered** (975 of 992) with `SERPAPI_KEY`
 set, as measured by CI, which publishes the figure to every job summary and
 fails below 90%. Without a key, the tests covering `html`, `md`,
-`searchArchive`, and `account` skip themselves rather than fail, so those
-paths go uncovered and the figure drops accordingly. CI measures on Linux
+`extract`, `searchArchive`, and `account` skip themselves rather than fail, so
+those paths go uncovered and the figure drops accordingly. CI measures on Linux
 arm64 in a Debian trixie container; kcov needs
 `--security-opt seccomp=unconfined` to run inside Docker.
 

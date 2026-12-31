@@ -286,8 +286,13 @@ pub const Client = struct {
     /// ```zig
     /// var page = try client.extract(.{ .url = "https://example.com/" });
     /// defer page.deinit();
-    /// const markdown = page.value.object.get("markdown").?.string;
+    /// if (page.value.object.get("markdown")) |markdown| {
+    ///     std.debug.print("{s}\n", .{markdown.string});
+    /// }
     /// ```
+    ///
+    /// The API leaves out empty fields, and does not run JavaScript: a page
+    /// rendered by JavaScript may have no `markdown`.
     ///
     /// `params` must include `url`, the absolute http(s) URL of the page:
     /// leaving it out is a compile error, and so is an `engine`, which is
@@ -305,8 +310,11 @@ pub const Client = struct {
     /// A page that cannot be extracted, such as a PDF, fails with
     /// `error.SerpApiError`. The URL of a page covered by a dedicated engine,
     /// such as a Google search, returns the results of that engine instead.
-    /// For the Markdown or the HTML alone, call `md` or `html` with
-    /// `.engine = "extract"`.
+    ///
+    /// The result is always JSON. For the Markdown or the HTML alone, call
+    /// `md` or `html` with `.engine = "extract"`, but not to detect a page
+    /// that cannot be extracted: they may return the API's error text, or an
+    /// empty page, instead of failing.
     ///
     /// doc: https://serpapi.com/extract-api
     ///
@@ -315,8 +323,9 @@ pub const Client = struct {
         return self.extractAs(std.json.Value, params);
     }
 
-    /// Same as `extract` but decodes the payload into `T`, e.g.
-    /// `struct { markdown: []const u8 }`.
+    /// Same as `extract` but decodes the payload into `T`. Give a default to
+    /// the fields the API may leave out, e.g.
+    /// `struct { markdown: ?[]const u8 = null }`.
     pub fn extractAs(self: *Client, comptime T: type, params: anytype) !std.json.Parsed(T) {
         if (!@hasField(@TypeOf(params), "url")) {
             @compileError("extract needs a `url` parameter, the page to extract");
