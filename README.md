@@ -40,7 +40,7 @@ get your API key, then store it in an environment variable. Never hardcode the
 key in source code:
 
 ```bash
-export SERPAPI_KEY=<secret_serpapi_key>
+export SERPAPI_API_KEY=<secret_serpapi_key>
 ```
 
 Query parameters are plain anonymous structs — field names are parameter
@@ -51,7 +51,7 @@ const std = @import("std");
 const serpapi = @import("serpapi");
 
 pub fn main(init: std.process.Init) !void {
-    const api_key = init.environ_map.get("SERPAPI_KEY") orelse
+    const api_key = init.environ_map.get("SERPAPI_API_KEY") orelse
         return error.MissingSerpApiKey;
 
     var client = try serpapi.Client.init(init.gpa, .{
@@ -85,7 +85,7 @@ downstream project's build:
 
 ```bash
 cd demo/flight_tracker
-SERPAPI_KEY=<secret_serpapi_key> zig build run
+SERPAPI_API_KEY=<secret_serpapi_key> zig build run
 ```
 
 As everywhere in Zig, the caller owns returned resources: results from JSON
@@ -101,7 +101,7 @@ becomes a default query parameter applied to every request:
 
 ```zig
 var client = try serpapi.Client.init(allocator, .{
-    .api_key = api_key,  // read from the SERPAPI_KEY environment variable
+    .api_key = api_key,  // read from the SERPAPI_API_KEY environment variable
     .engine = "google",  // default search engine
     .gl = "us",          // any other field: default query parameter
     .timeout = 30,       // HTTP timeout in seconds [default: 120]
@@ -430,10 +430,10 @@ for (queries) |query| {
 
 ```bash
 zig build test    # run unit tests (no network)
-zig build itest   # run integration tests against serpapi.com (needs SERPAPI_KEY)
-zig build oobt    # out-of-box testing: build + run the demo app (needs SERPAPI_KEY)
-zig build bench   # benchmark persistent vs non-persistent connections (needs SERPAPI_KEY)
-zig build cov     # measure code coverage (needs kcov + SERPAPI_KEY)
+zig build itest   # run integration tests against serpapi.com (needs SERPAPI_API_KEY)
+zig build oobt    # out-of-box testing: build + run the demo app (needs SERPAPI_API_KEY)
+zig build bench   # benchmark persistent vs non-persistent connections (needs SERPAPI_API_KEY)
+zig build cov     # measure code coverage (needs kcov + SERPAPI_API_KEY)
 zig build lint    # check formatting (zig fmt --check), demos included
 zig build doc     # generate API documentation under zig-out/docs
 ```
@@ -504,7 +504,7 @@ through this repo's `build.zig`) and doubles as a worked example of wiring
 
 ```bash
 cd demo/wasm
-export SERPAPI_KEY=<secret_serpapi_key>
+export SERPAPI_API_KEY=<secret_serpapi_key>
 zig build serve
 # open http://127.0.0.1:8080
 ```
@@ -520,12 +520,12 @@ Zig binaries support out of the box — no instrumentation flags required.
 
 ```bash
 brew install kcov            # macOS; on Debian/Ubuntu: sudo apt-get install kcov (not in Ubuntu 24.04)
-export SERPAPI_KEY=<secret_serpapi_key>
+export SERPAPI_API_KEY=<secret_serpapi_key>
 zig build cov
 open zig-out/coverage/merged/kcov-merged/index.html
 ```
 
-Current state: **98% of lines covered** with `SERPAPI_KEY` set, as measured by
+Current state: **98% of lines covered** with `SERPAPI_API_KEY` set, as measured by
 CI, which publishes the exact figure to every job summary and fails below 90%.
 Without a key, the tests covering `html`, `md`, `extract`, `searchArchive`, and
 `account` skip themselves rather than fail, so those paths go uncovered and the

@@ -29,6 +29,6 @@ pub fn build(b: *std.Build) void {
     });
 
     const run_exe = b.addRunArtifact(exe);
-    const run_step = b.step("run", "Run the out-of-box demo against the fetched package (needs SERPAPI_KEY)");
+    const run_step = b.step("run", "Run the out-of-box demo against the fetched package (needs SERPAPI_API_KEY)");
     run_step.dependOn(&run_exe.step);
 }

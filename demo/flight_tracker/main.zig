@@ -4,13 +4,13 @@
 //! from Austin (AUS) to Paris (CDG) and prints the best itineraries: price,
 //! airline, duration, and stops. Usage:
 //!
-//!   SERPAPI_KEY=secret_api_key zig build run
+//!   SERPAPI_API_KEY=secret_api_key zig build run
 //!
 //! The dates default to a week, two months from now. Override them and the
 //! route with environment variables:
 //!
 //!   DEPARTURE_ID=AUS ARRIVAL_ID=CDG OUTBOUND_DATE=YYYY-MM-DD RETURN_DATE=YYYY-MM-DD \
-//!     SERPAPI_KEY=secret_api_key zig build run
+//!     SERPAPI_API_KEY=secret_api_key zig build run
 
 const std = @import("std");
 const serpapi = @import("serpapi");
@@ -65,8 +65,8 @@ pub fn main(init: std.process.Init) !void {
     const allocator = init.gpa;
     const env = init.environ_map;
 
-    const key = env.get("SERPAPI_KEY") orelse {
-        std.debug.print("SERPAPI_KEY environment variable is required\n", .{});
+    const key = env.get("SERPAPI_API_KEY") orelse {
+        std.debug.print("SERPAPI_API_KEY environment variable is required\n", .{});
         std.process.exit(1);
     };
 

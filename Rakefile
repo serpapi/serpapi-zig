@@ -37,9 +37,9 @@ end
 
 namespace :oobt do
   desc 'out-of-box test of the published package: zig fetch a git ref (REF, default: the ' \
-       'release tag) into a fresh copy of oobt/package and run the demo (needs SERPAPI_KEY)'
+       'release tag) into a fresh copy of oobt/package and run the demo (needs SERPAPI_API_KEY)'
   task :package, [:ref] do |_task, args|
-    raise 'SERPAPI_KEY is required: the demo runs a live search' if ENV['SERPAPI_KEY'].to_s.empty?
+    raise 'SERPAPI_API_KEY is required: the demo runs a live search' if ENV['SERPAPI_API_KEY'].to_s.empty?
 
     tag = "v#{zon_version}"
     ref = args[:ref] || ENV.fetch('REF', tag)
@@ -77,12 +77,12 @@ task :test do
   sh 'zig build test --summary all'
 end
 
-desc 'run integration tests against serpapi.com (needs SERPAPI_KEY)'
+desc 'run integration tests against serpapi.com (needs SERPAPI_API_KEY)'
 task :itest do
   sh 'zig build itest --summary all'
 end
 
-desc 'measure code coverage with kcov (needs kcov, SERPAPI_KEY)'
+desc 'measure code coverage with kcov (needs kcov, SERPAPI_API_KEY)'
 task :cov do
   sh 'zig build cov'
   puts 'report: zig-out/coverage/merged/kcov-merged/index.html'
@@ -104,7 +104,7 @@ task :doc do
   puts 'documentation: zig-out/docs/index.html'
 end
 
-desc 'benchmark persistent vs non-persistent connections (needs SERPAPI_KEY)'
+desc 'benchmark persistent vs non-persistent connections (needs SERPAPI_API_KEY)'
 task :bench do
   sh 'zig build bench'
 end
@@ -114,7 +114,7 @@ task :wasm do
   sh 'zig build wasm --build-file demo/wasm/build.zig'
 end
 
-desc 'serve the browser wasm demo at http://127.0.0.1:8080 (needs SERPAPI_KEY)'
+desc 'serve the browser wasm demo at http://127.0.0.1:8080 (needs SERPAPI_API_KEY)'
 task :serve do
   sh 'zig build serve --build-file demo/wasm/build.zig'
 end
@@ -164,7 +164,7 @@ namespace :install do
 end
 
 namespace :release do
-  desc 'fail fast unless on a clean master, identical to origin/master, with SERPAPI_KEY set'
+  desc 'fail fast unless on a clean master, identical to origin/master, with SERPAPI_API_KEY set'
   task :preflight do
     # release pushes master and the tag, so it must run from master
     branch = `git rev-parse --abbrev-ref HEAD`.strip
@@ -175,7 +175,7 @@ namespace :release do
     dirty = `git status --porcelain`
     raise 'git status failed' unless $?.success?
     raise "working tree is dirty, commit first:\n#{dirty}" unless dirty.strip.empty?
-    raise 'SERPAPI_KEY is required: without it the integration tests skip' if ENV['SERPAPI_KEY'].to_s.empty?
+    raise 'SERPAPI_API_KEY is required: without it the integration tests skip' if ENV['SERPAPI_API_KEY'].to_s.empty?
 
     # the tag goes on HEAD, so HEAD must be exactly what GitHub's master holds
     sh 'git fetch --quiet origin master'

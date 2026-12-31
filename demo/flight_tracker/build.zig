@@ -40,6 +40,6 @@ pub fn build(b: *std.Build) void {
         run_exe.addArgs(args);
     }
 
-    const run_step = b.step("run", "Run the flight tracker demo (needs SERPAPI_KEY)");
+    const run_step = b.step("run", "Run the flight tracker demo (needs SERPAPI_API_KEY)");
     run_step.dependOn(&run_exe.step);
 }

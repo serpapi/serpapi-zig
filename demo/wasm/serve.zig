@@ -5,10 +5,10 @@
 //! origin. This server sidesteps both problems: it serves the wasm demo's
 //! static files and exposes a same-origin `/api/search` endpoint that
 //! forwards to serpapi.com using this repository's own `serpapi.Client`.
-//! The secret API key lives only here, read from `SERPAPI_KEY`, and is
+//! The secret API key lives only here, read from `SERPAPI_API_KEY`, and is
 //! never sent to the browser.
 //!
-//! Usage: SERPAPI_KEY=secret_api_key zig build serve
+//! Usage: SERPAPI_API_KEY=secret_api_key zig build serve
 //!        then open http://127.0.0.1:8080
 
 const std = @import("std");
@@ -21,8 +21,8 @@ pub fn main(init: std.process.Init) !void {
     const allocator = init.gpa;
     const io = init.io;
 
-    const api_key = init.environ_map.get("SERPAPI_KEY") orelse {
-        std.debug.print("SERPAPI_KEY environment variable is required\n", .{});
+    const api_key = init.environ_map.get("SERPAPI_API_KEY") orelse {
+        std.debug.print("SERPAPI_API_KEY environment variable is required\n", .{});
         std.process.exit(1);
     };
 
