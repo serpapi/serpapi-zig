@@ -57,7 +57,7 @@ pub const Param = struct {
 /// Every variant records details retrievable through `Client.errorMessage()`.
 pub const Error = error{
     /// serpapi.com replied with an error payload (`{"error": "..."}`),
-    /// whatever the HTTP status and the requested output format.
+    /// whatever the HTTP status.
     SerpApiError,
     /// HTTP status was not 200 and no error payload was found; the message
     /// holds the raw body, or the status name when the body is empty.
@@ -150,7 +150,8 @@ pub const Client = struct {
     api_key: ?Secret = null,
     /// HTTP request timeout in seconds, 0 to wait forever [default: 120].
     timeout: u32,
-    /// Keep the connection open between requests (3-4x faster). [default: true]
+    /// Keep the connection open between requests: about 4x faster on
+    /// repeated searches. [default: true]
     persistent: bool,
     /// Last failure (owned strings), see `lastError` and `errorMessage`.
     last_error: ?ErrorInfo = null,
@@ -167,7 +168,7 @@ pub const Client = struct {
     ///    Covers the whole request, from connecting to the last body byte;
     ///    an overrun returns `error.Timeout`. 0 disables the limit.
     ///  * `persistent`: keep the socket open to save on SSL handshake /
-    ///    reconnection (3-4x faster) [default: true]
+    ///    reconnection (about 4x faster on repeated searches) [default: true]
     ///
     /// Every other field (`api_key`, `engine`, `gl`, ...) becomes a default
     /// query parameter applied to every request. A default `output` does not

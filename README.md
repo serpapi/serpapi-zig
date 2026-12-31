@@ -414,8 +414,8 @@ to serpapi.com open between requests, skipping the TCP + TLS handshake on
 every search after the first. On repeated searches, which serpapi.com answers
 from its cache, this is about 4x faster than reconnecting (10 sequential
 searches: ~0.33s persistent vs ~1.45s not). A new search spends most of its
-time on serpapi.com's side, so the gain is smaller there, about 1.2x. To
-measure both, run `zig build bench` twice: the second run hits the cache.
+time on serpapi.com's side, so the gain is smaller there. To measure both, run
+`zig build bench` twice: the second run hits the cache.
 
 ```zig
 for (queries) |query| {
